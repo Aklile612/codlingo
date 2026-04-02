@@ -36,3 +36,4 @@ def decrypt_token(ciphertext: str) -> str:
         return fernet.decrypt(ciphertext.encode()).decode()
     except InvalidToken as exc:
         raise ValueError("Failed to decrypt token — key mismatch or corrupted data") from exc
+# codelingo-1
