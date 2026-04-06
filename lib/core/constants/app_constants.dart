@@ -50,3 +50,4 @@ class AppConstants {
   static const int animationSlow = 600;
   static const int animationVerySlow = 1000;
 }
+// codelingo-17
