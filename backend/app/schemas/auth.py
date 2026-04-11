@@ -61,4 +61,3 @@ class AuthResponse(BaseModel):
     """Response after successful authentication."""
     user: UserResponse
     message: str = "Authentication successful"
-# codelingo-17
