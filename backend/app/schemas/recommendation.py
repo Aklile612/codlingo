@@ -76,4 +76,3 @@ class DeepRepoRecommendationResponse(BaseModel):
     # ["Refactor the auth module", "Add unit tests for utils", ...]
     doc_improvements: list[str] = Field(default_factory=list)
     # ["README is missing installation steps", "API docs are outdated"]
-# codelingo-22
