@@ -35,3 +35,4 @@ class QuestCompleteResponse(BaseModel):
     new_level: int = 1
     message: str = ""
     activity_summary: QuestActivitySummary | None = None
+# codelingo-24
