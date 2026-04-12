@@ -46,4 +46,3 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(day_of_week=5, hour=16, minute=0),  
     },
 }
-# codelingo-30
