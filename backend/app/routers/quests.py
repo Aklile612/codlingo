@@ -52,3 +52,4 @@ async def complete_quest(
         response.new_level = current_user.level
 
     return response
+# codelingo-36
