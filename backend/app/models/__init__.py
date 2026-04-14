@@ -16,4 +16,3 @@ __all__ = [
     "Recommendation",
     "RecommendedIssue",
 ]
-# codelingo-7
