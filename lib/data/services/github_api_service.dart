@@ -227,4 +227,3 @@ class GitHubApiService {
     return allDays;
   }
 }
-// codelingo-22
