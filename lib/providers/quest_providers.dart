@@ -396,4 +396,3 @@ final completedQuestsCountProvider = Provider<int>((ref) {
 final questProgressProvider = Provider<double>((ref) {
   return ref.watch(questsProvider).overallProgress;
 });
-// codelingo-42
