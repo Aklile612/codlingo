@@ -53,4 +53,3 @@ def run_migrations_online() -> None:
     asyncio.run(run_async_migrations())
 
 run_migrations_online()
-# codelingo-10
