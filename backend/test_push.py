@@ -28,4 +28,3 @@ async def test_push():
 
 if __name__ == "__main__":
     asyncio.run(test_push())
-# codelingo-50
