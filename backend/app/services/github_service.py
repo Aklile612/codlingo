@@ -441,4 +441,3 @@ class GitHubService:
 
 # Singleton
 github_service = GitHubService()
-# codelingo-65
