@@ -49,4 +49,3 @@ class LeagueEntryEntity {
     );
   }
 }
-// codelingo-61
