@@ -359,3 +359,4 @@ final currentUserProvider = Provider<UserEntity?>((ref) {
 final isAuthenticatedProvider = Provider<bool>((ref) {
   return ref.watch(authProvider).status == AuthStatus.authenticated;
 });
+// codelingo-84
