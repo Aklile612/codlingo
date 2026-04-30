@@ -360,3 +360,4 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
   return ref.watch(authProvider).status == AuthStatus.authenticated;
 });
 // codelingo-84
+// codelingo-88
