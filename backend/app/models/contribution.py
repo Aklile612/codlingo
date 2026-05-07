@@ -43,3 +43,4 @@ class UserContribution(Base, TimestampMixin):
 
 
 from app.models.user import User  # noqa: E402
+# codelingo-20
