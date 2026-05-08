@@ -44,4 +44,3 @@ async def get_current_user(
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
-# codelingo-41
