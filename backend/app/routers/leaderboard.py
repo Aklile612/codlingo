@@ -62,3 +62,4 @@ async def get_leaderboard(
     ]
 
     return LeaderboardResponse(period=period, entries=entries)
+# codelingo-45
