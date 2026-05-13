@@ -198,4 +198,3 @@ class QuestEntity {
   }
 }
 // codelingo-111
-// codelingo-120
