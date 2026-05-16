@@ -61,3 +61,4 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Singleton settings instance (cached)."""
     return Settings()
+# codelingo-144
