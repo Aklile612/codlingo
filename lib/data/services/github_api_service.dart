@@ -1,0 +1,182 @@
+import 'package:dio/dio.dart';
+import '../../core/constants/app_constants.dart';
+
+class GitHubApiService {
+  late final Dio _dio;
+  String? _accessToken;
+
+  GitHubApiService() {
+    _dio = Dio(BaseOptions(
+      baseUrl: AppConstants.githubApiBaseUrl,
+      headers: {
+        'Accept': 'application/vnd.github.v3+json',
+      },
+    ));
+  }
+
+  void setAccessToken(String token) {
+    _accessToken = token;
+    _dio.options.headers['Authorization'] = 'Bearer $token';
+  }
+
+  /// Exchange OAuth code for access token
+  Future<String> exchangeCodeForToken(String code) async {
+    final response = await Dio().post(
+      AppConstants.githubTokenUrl,
+      data: {
+        'client_id': AppConstants.githubClientId,
+        'client_secret': AppConstants.githubClientSecret,
+        'code': code,
+        'redirect_uri': AppConstants.githubRedirectUri,
+      },
+      options: Options(
+        headers: {'Accept': 'application/json'},
+      ),
+    );
+    final token = response.data['access_token'] as String;
+    setAccessToken(token);
+    return token;
+  }
+
+  /// Fetch current user profile
+  Future<Map<String, dynamic>> fetchUserProfile() async {
+    final response = await _dio.get('/user');
+    return response.data as Map<String, dynamic>;
+  }
+
+  /// Fetch contribution data using GraphQL
+  Future<Map<String, dynamic>> fetchContributions(String username) async {
+    const query = '''
+    query(\$username: String!) {
+      user(login: \$username) {
+        contributionsCollection {
+          totalCommitContributions
+          totalPullRequestContributions
+          totalPullRequestReviewContributions
+          totalIssueContributions
+          contributionCalendar {
+            totalContributions
+            weeks {
+              contributionDays {
+                contributionCount
+                date
+                color
+              }
+            }
+          }
+        }
+      }
+    }
+    ''';
+
+    final response = await Dio().post(
+      AppConstants.githubGraphqlUrl,
+      data: {
+        'query': query,
+        'variables': {'username': username},
+      },
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $_accessToken',
+          'Content-Type': 'application/json',
+        },
+      ),
+    );
+
+    return response.data['data']['user']['contributionsCollection']
+        as Map<String, dynamic>;
+  }
+
+  /// Fetch today's events (commits, PRs, issues, reviews)
+  Future<List<Map<String, dynamic>>> fetchTodayEvents(String username) async {
+    final today = DateTime.now().toUtc().toIso8601String().split('T')[0];
+    final response = await _dio.get(
+      '/users/$username/events',
+      queryParameters: {'per_page': 100},
+    );
+
+    final events = (response.data as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .where((event) {
+      final createdAt = event['created_at'] as String;
+      return createdAt.startsWith(today);
+    }).toList();
+
+    return events;
+  }
+
+  /// Count today's commits
+  Future<int> countTodayCommits(String username) async {
+    final events = await fetchTodayEvents(username);
+    return events
+        .where((e) => e['type'] == 'PushEvent')
+        .fold<int>(0, (sum, e) {
+      final commits = e['payload']?['commits'] as List?;
+      return sum + (commits?.length ?? 0);
+    });
+  }
+
+  /// Count today's PRs
+  Future<int> countTodayPRs(String username) async {
+    final events = await fetchTodayEvents(username);
+    return events
+        .where((e) =>
+            e['type'] == 'PullRequestEvent' &&
+            e['payload']?['action'] == 'opened')
+        .length;
+  }
+
+  /// Count today's reviews
+  Future<int> countTodayReviews(String username) async {
+    final events = await fetchTodayEvents(username);
+    return events
+        .where((e) => e['type'] == 'PullRequestReviewEvent')
+        .length;
+  }
+
+  /// Count today's issue closures
+  Future<int> countTodayIssuesClosed(String username) async {
+    final events = await fetchTodayEvents(username);
+    return events
+        .where((e) =>
+            e['type'] == 'IssuesEvent' &&
+            e['payload']?['action'] == 'closed')
+        .length;
+  }
+
+  /// Extract contribution days as DateTime list
+  List<DateTime> extractContributionDates(Map<String, dynamic> contributions) {
+    final calendar = contributions['contributionCalendar'] as Map<String, dynamic>;
+    final weeks = calendar['weeks'] as List<dynamic>;
+    final dates = <DateTime>[];
+
+    for (final week in weeks) {
+      final days = (week as Map<String, dynamic>)['contributionDays'] as List<dynamic>;
+      for (final day in days) {
+        final dayMap = day as Map<String, dynamic>;
+        if ((dayMap['contributionCount'] as int) > 0) {
+          dates.add(DateTime.parse(dayMap['date'] as String));
+        }
+      }
+    }
+
+    return dates;
+  }
+
+  /// Extract full contribution calendar for heatmap
+  List<Map<String, dynamic>> extractContributionCalendar(
+      Map<String, dynamic> contributions) {
+    final calendar = contributions['contributionCalendar'] as Map<String, dynamic>;
+    final weeks = calendar['weeks'] as List<dynamic>;
+    final allDays = <Map<String, dynamic>>[];
+
+    for (final week in weeks) {
+      final days = (week as Map<String, dynamic>)['contributionDays'] as List<dynamic>;
+      for (final day in days) {
+        allDays.add(day as Map<String, dynamic>);
+      }
+    }
+
+    return allDays;
+  }
+}

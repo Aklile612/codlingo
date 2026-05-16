@@ -1,0 +1,113 @@
+Project Description (Full Detail)
+Codelingo is a mobile habit-building app that applies Duolingo’s addictive gamification mechanics to real GitHub contributions. The goal is simple but powerful:
+Help developers build the daily habit of pushing code, opening Pull Requests (PRs), reviewing code, and fixing issues on GitHub — without teaching programming concepts.Instead of language lessons, the “exercise” is real GitHub activity. The app turns your actual daily coding contributions into a game with streaks, XP, hearts, levels, leagues, and social pressure to keep you consistent.
+Core Value Proposition
+“Duolingo, but instead of learning Spanish, you build the habit of shipping code every day.”
+Make contributing to GitHub feel fun, rewarding, and habitual.
+Reduce procrastination and “I’ll code tomorrow” syndrome for indie developers, open-source contributors, students, and professionals.
+Target Users
+Developers who want to maintain a consistent contribution habit.
+People trying to get into open source.
+Students or juniors building a strong GitHub profile.
+Anyone who loves streaks and gamification (Duolingo fans who code).
+Key Features (MVP + Future)
+MVP (Minimum Viable Product) – Must Have
+GitHub OAuth login (connect real GitHub account)
+Display user’s real GitHub contribution graph + current streak
+Daily Quests (e.g. “Make at least 1 commit today”, “Open 1 PR”, “Comment on/review 1 PR”, “Close/fix 1 issue”)
+Gamification system:
+XP points for completed quests
+Daily streak (flame counter) synced with GitHub activity
+Hearts / Lives (lose hearts if you miss a day)
+Level progression
+Simple home screen with today’s quests and streak status
+Push notifications (“Your streak is on fire! Don’t break it today 🔥”)
+Basic profile with stats (total XP, current streak, longest streak, contribution count)
+Post-MVP / Nice-to-Have Features
+Weekly and monthly leagues/leaderboards
+Friends system + friend streaks (compete with friends)
+Achievement badges (e.g., “30-Day Pusher”, “PR Machine”, “Issue Hunter”)
+Streak freezes (like Duolingo) to protect long streaks
+Quest variety (easy, medium, hard)
+Contribution heatmap inside the app (GitHub-style)
+History / progress analytics
+Social sharing (share your streak on X/Twitter or LinkedIn)
+Optional: Manual “Claim Activity” with screenshot verification (for edge cases)
+High-Level Architecture (Text Diagram)
+Mobile App (Flutter)
+├── UI Layer (Screens + Animations)
+│   ├── Home / Dashboard (Streak, XP, Today's Quests)
+│   ├── Quests Screen
+│   ├── Profile + Stats
+│   ├── Leaderboards / Leagues
+│   └── Settings + GitHub Connection
+│
+├── Business Logic Layer
+│   ├── Gamification Service (XP, Level, Hearts, Streak calculation)
+│   ├── Quest Service (generate, track, complete quests)
+│   └── GitHub Sync Service
+│
+├── Data Layer
+│   ├── Local Storage (Hive / SharedPreferences / Isar)
+│   └── Backend (Firebase Firestore + Firebase Auth)
+│
+└── External Integrations
+    └── GitHub API (REST + GraphQL)
+        ├── OAuth2 Login
+        ├── Fetch contributions calendar
+        ├── Fetch recent PRs, Issues, Commits
+Recommended Tech Stack (Best for your case)
+Frontend: Flutter (strongly recommended)
+One codebase for Android + iOS
+Excellent for beautiful animations (hearts, confetti, streak fire, progress bars)
+Fast development
+Backend: Firebase (Firestore + Authentication + Cloud Messaging)
+Easy user management, real-time sync, push notifications
+Scalable enough for MVP and early users
+State Management: Riverpod or Bloc (Riverpod is more modern and simpler for most cases)
+GitHub Integration:
+OAuth: github_oauth package or oauth_flutter + manual setup
+API calls: http / dio + GitHub GraphQL for contributions
+Streak detection: Use GitHub GraphQL contributionsCollection → calculate current/longest streak yourself (more reliable than public pages)
+UI Packages:
+streak_calendar or custom Grid for contribution heatmap
+Lottie for nice animations (Duolingo-style)
+confetti package, flame for fun effects, animated_text_kit
+Notifications: Firebase Cloud Messaging (FCM)
+Success Criteria & Best Practices You Should Use
+Here are the most important criteria to make your app actually work and retain users:
+Streak Accuracy & Trust (Most Critical)
+Users must trust that the app correctly detects their real GitHub activity.
+Best approach: Combine automatic GitHub API sync + optional manual claim with verification.
+Habit Formation Mechanics (Duolingo DNA)
+Make the daily quest very achievable on easy days (e.g., 1 commit is enough).
+Use loss aversion: hearts/streak break feels painful.
+Send timely push notifications (evening reminder + “streak about to break”).
+Celebrate small wins with animations and confetti.
+Retention Metrics to Track
+Day 1, Day 7, Day 30 retention
+% of users who maintain 7+ day streak
+Average daily active users
+Onboarding Quality
+Very smooth GitHub login.
+Clear explanation: “This app doesn’t teach coding — it helps you code more often.”
+Fairness & Cheating Prevention
+Decide early: Will empty commits count? (Many apps ignore them.)
+Consider minimum lines changed or meaningful activity.
+Performance & Battery
+Don’t poll GitHub API too frequently (use background fetch carefully).
+Monetization (Future)
+Freemium: Basic free, premium for streak freezes, extra hearts, ad removal, advanced analytics.
+What You Need to Build This
+Skills / Knowledge Required
+Strong Flutter & Dart
+Firebase basics (Firestore, FCM)
+REST/GraphQL API integration
+Basic understanding of GitHub API (OAuth scopes)
+UI/UX design sense (Duolingo is very polished)
+Tools & Accounts
+GitHub Developer account (for OAuth App)
+Firebase project
+Flutter development environment
+Test GitHub accounts (yours + fake ones for testing)
+
