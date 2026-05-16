@@ -1,20 +1,20 @@
-# Codlingo 🔥
+# Codlingo
 
 > **Duolingo, but instead of learning Spanish, you build the habit of shipping code every day.**
 
 Codlingo is a mobile habit-building app that applies Duolingo's addictive gamification mechanics to real GitHub contributions. Turn your daily coding into a game with streaks, XP, hearts, levels, and leagues.
 
-## ✨ Features
+## Features
 
-- 🔥 **Daily Streaks** — Track consecutive days of GitHub activity
-- ⚡ **XP & Levels** — Earn XP for commits, PRs, reviews, and issues
-- ❤️ **Hearts/Lives** — Lose hearts if you miss a day
-- 📋 **Daily Quests** — "Make 1 commit", "Open 1 PR", etc.
-- 🏆 **Leaderboards** — Compete with devs worldwide
-- 📊 **Contribution Heatmap** — GitHub-style activity calendar
-- 🎨 **Premium Dark UI** — Duolingo-inspired design
+- **Daily Streaks** — Track consecutive days of GitHub activity
+- **XP & Levels** — Earn XP for commits, PRs, reviews, and issues
+- **Hearts/Lives** — Lose hearts if you miss a day
+- **Daily Quests** — "Make 1 commit", "Open 1 PR", etc.
+- **Leaderboards** — Compete with devs worldwide
+- **Contribution Heatmap** — GitHub-style activity calendar
+- **Premium Dark UI** — Duolingo-inspired design
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 lib/
@@ -35,7 +35,7 @@ lib/
 
 **Stack**: Flutter + Riverpod + GoRouter + Dio + Firebase
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
@@ -118,6 +118,6 @@ The app includes a **demo mode** that works without GitHub OAuth. Just tap "Cont
 - Glassmorphism effects, gradients, and micro-animations
 - Inter font family for premium typography
 
-## 📄 License
+## License
 
 MIT License
