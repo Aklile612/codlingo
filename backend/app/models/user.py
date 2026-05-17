@@ -71,4 +71,3 @@ class User(Base, TimestampMixin):
 from app.models.repository import UserRepository  # noqa: E402
 from app.models.contribution import UserContribution  # noqa: E402
 from app.models.recommendation import Recommendation  # noqa: E402
-# codelingo-47
