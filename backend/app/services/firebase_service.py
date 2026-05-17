@@ -107,4 +107,3 @@ def send_to_many(tokens: list[str], title: str, body: str, data: dict[str, str] 
     except Exception as exc:
         logger.error("FCM multicast failed: %s", exc)
         return 0
-# codelingo-49
