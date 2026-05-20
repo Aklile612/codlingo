@@ -20,6 +20,7 @@ class UserEntity {
   final int weeklyXp;
   final DateTime? lastActiveDate;
   final DateTime createdAt;
+  final List<DateTime> contributionDates;
 
   const UserEntity({
     required this.id,
@@ -43,6 +44,7 @@ class UserEntity {
     this.weeklyXp = 0,
     this.lastActiveDate,
     required this.createdAt,
+    this.contributionDates = const [],
   });
 
   int get xpForCurrentLevel => xp % 100;
@@ -73,6 +75,7 @@ class UserEntity {
     int? weeklyXp,
     DateTime? lastActiveDate,
     DateTime? createdAt,
+    List<DateTime>? contributionDates,
   }) {
     return UserEntity(
       id: id ?? this.id,
@@ -96,6 +99,7 @@ class UserEntity {
       weeklyXp: weeklyXp ?? this.weeklyXp,
       lastActiveDate: lastActiveDate ?? this.lastActiveDate,
       createdAt: createdAt ?? this.createdAt,
+      contributionDates: contributionDates ?? this.contributionDates,
     );
   }
 
@@ -122,6 +126,7 @@ class UserEntity {
       'weeklyXp': weeklyXp,
       'lastActiveDate': lastActiveDate?.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
+      'contributionDates': contributionDates.map((d) => d.toIso8601String()).toList(),
     };
   }
 
@@ -150,6 +155,10 @@ class UserEntity {
           ? DateTime.parse(map['lastActiveDate'])
           : null,
       createdAt: DateTime.parse(map['createdAt'] ?? DateTime.now().toIso8601String()),
+      contributionDates: (map['contributionDates'] as List<dynamic>?)
+              ?.map((e) => DateTime.parse(e as String))
+              .toList() ??
+          [],
     );
   }
 }
