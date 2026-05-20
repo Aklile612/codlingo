@@ -29,14 +29,11 @@ class GithubHeatmap extends StatelessWidget {
        return "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}";
     }).toSet();
 
-    // Clamp the timeline explicitly strictly to the current 2026 year constraint
     final today = DateTime.now(); 
     DateTime startDate = DateTime(today.year, 1, 1);
     
-    // adjust to nearest Monday/Sunday fallback properly so columns align natively
     startDate = startDate.subtract(Duration(days: startDate.weekday % 7));
     
-    // Dynamically calculate the active structural weeks span bounded within 2026
     final int daysDiff = today.difference(startDate).inDays;
     final int weeks = (daysDiff / 7).ceil() + 1;
 
@@ -50,13 +47,10 @@ class GithubHeatmap extends StatelessWidget {
           
           if (currentDay.isAfter(today)) return 0.0;
           
-          // Provide fixed high intensity neon color for authentic contributions
           return activeDates.contains(dateString) ? 0.9 : 0.0;
         },
       ),
     );
-
-    // Render month labels mapped explicitly only to the active 2026 boundary lengths
     final List<String> allMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final List<String> monthLabels = allMonths.sublist(0, today.month);
     
@@ -115,9 +109,8 @@ class GithubHeatmap extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 
-                // Heatmap container (horizontal scroll)
                 SizedBox(
-                  height: 165, // Height to accommodate labels + grid without overflow
+                  height: 165, 
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     reverse: false, 
@@ -125,13 +118,12 @@ class GithubHeatmap extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Month Header Row
                         Row(
                           children: [
-                            const SizedBox(width: 32), // Match padding for day labels
+                            const SizedBox(width: 32), 
                             ...List.generate(monthLabels.length, (index) {
                               return Container(
-                                width: 18.0 * 4.33, // 18px per week * ~4.33 weeks per month
+                                width: 18.0 * 4.33, 
                                 padding: const EdgeInsets.only(left: 4),
                                 child: Text(
                                   monthLabels[index],
@@ -147,11 +139,9 @@ class GithubHeatmap extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         
-                        // Days grid
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Day of week labels
                             Padding(
                               padding: const EdgeInsets.only(right: 12, top: 2),
                               child: Column(
@@ -175,7 +165,6 @@ class GithubHeatmap extends StatelessWidget {
                               ),
                             ),
                             
-                            // Weeks columns
                             ...List.generate(weeks, (colIndex) {
                               return Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 2.0),
@@ -221,7 +210,7 @@ class GithubHeatmap extends StatelessWidget {
                 
                 const SizedBox(height: 16),
                 
-                // Legend
+                    
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
