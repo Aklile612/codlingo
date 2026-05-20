@@ -30,38 +30,56 @@ class QuestCard extends StatelessWidget {
     }
   }
 
+  Color get _questPrimaryColor {
+    switch (quest.type) {
+      case QuestType.commit:
+        return AppColors.primary; // Neon Green
+      case QuestType.pullRequest:
+        return AppColors.purple; // Neon Purple
+      case QuestType.codeReview:
+      case QuestType.issueFix:
+        return AppColors.info; // Neon Cyan
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCompleted = quest.isCompleted;
     final progressVal = isCompleted ? 1.0 : (quest.currentCount / quest.targetCount);
     final isPartiallyComplete = progressVal > 0 && !isCompleted;
     
-    // Choose active color - neon green if active and progressed, dark green if completed, else primary
-    final activeColor = isCompleted ? AppColors.primaryDark : AppColors.primary;
+    // Choose active color natively
+    final activeColor = isCompleted ? _questPrimaryColor.withValues(alpha: 0.4) : _questPrimaryColor;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
             child: Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: AppColors.backgroundCard.withValues(alpha: 0.6),
+                color: Colors.black.withValues(alpha: 0.65), // Deep dark glassmorphism
                 border: Border.all(
-                  color: isPartiallyComplete 
-                      ? activeColor.withValues(alpha: 0.8)
-                      : AppColors.backgroundCardLight.withValues(alpha: 0.8),
-                  width: isPartiallyComplete ? 1.5 : 1,
+                  color: isCompleted 
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : activeColor.withValues(alpha: 0.5),
+                  width: isCompleted ? 1 : 1.5,
                 ),
-                boxShadow: isPartiallyComplete
+                boxShadow: isPartiallyComplete || !isCompleted
                     ? [
                         BoxShadow(
-                          color: activeColor.withValues(alpha: 0.2),
-                          blurRadius: 20,
+                          color: activeColor.withValues(alpha: 0.15),
+                          blurRadius: 30,
+                          spreadRadius: -5,
+                        ),
+                        // Inner glow illusion
+                        BoxShadow(
+                          color: activeColor.withValues(alpha: 0.05),
+                          blurRadius: 10,
                           spreadRadius: 2,
                         ),
                       ]
@@ -110,11 +128,11 @@ class QuestCard extends StatelessWidget {
                               quest.title,
                               style: GoogleFonts.inter(
                                 color: isCompleted
-                                    ? AppColors.textSecondary
+                                    ? AppColors.textSecondary.withValues(alpha: 0.6)
                                     : Colors.white,
-                                fontSize: 16,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
+                                letterSpacing: 0.3,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -136,21 +154,21 @@ class QuestCard extends StatelessWidget {
                                     ),
                                   ),
                                 const Spacer(),
-                                Text(
-                                  '${quest.xpReward} XP',
-                                  style: GoogleFonts.spaceGrotesk(
-                                    color: isCompleted ? AppColors.textSecondary : AppColors.purple,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.0,
-                                    shadows: isCompleted ? null : [
-                                      Shadow(
-                                        color: AppColors.purple.withValues(alpha: 0.8),
-                                        blurRadius: 12,
-                                      ),
-                                    ],
+                                  Text(
+                                    '+${quest.xpReward} XP',
+                                    style: GoogleFonts.spaceGrotesk(
+                                      color: isCompleted ? AppColors.textSecondary.withValues(alpha: 0.5) : activeColor,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                      shadows: isCompleted ? null : [
+                                        Shadow(
+                                          color: activeColor.withValues(alpha: 0.8),
+                                          blurRadius: 15,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ],
@@ -162,11 +180,11 @@ class QuestCard extends StatelessWidget {
                     const SizedBox(height: 16),
                     // Neon Progress Bar
                     Container(
-                      height: 6,
+                      height: 8,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(3),
+                        color: Colors.black.withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.05),
                         ),
