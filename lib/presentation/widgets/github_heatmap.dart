@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'dart:ui';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
@@ -6,10 +6,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 class GithubHeatmap extends StatelessWidget {
   final int totalContributions;
+  final List<DateTime> contributionDates;
   
   const GithubHeatmap({
     super.key,
     required this.totalContributions,
+    this.contributionDates = const [],
   });
 
   Color _getColorForIntensity(double intensity) {
@@ -22,20 +24,31 @@ class GithubHeatmap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Generate stable fake contribution data (52 weeks)
-    final random = Random(42); 
     const int weeks = 52;
     const int days = 7;
     
-    // Create random layout
+    // Map existing payload into an efficient fast-lookup set
+    final Set<String> activeDates = contributionDates.map((d) {
+       return "\${d.year}-\${d.month.toString().padLeft(2, '0')}-\${d.day.toString().padLeft(2, '0')}";
+    }).toSet();
+
+    // Reconstruct the 52-week horizontal matrix accurately
+    final today = DateTime.now();
+    DateTime startDate = today.subtract(const Duration(days: weeks * 7));
+    startDate = startDate.subtract(Duration(days: startDate.weekday % 7));
+
     List<List<double>> chartData = List.generate(
       weeks,
       (col) => List.generate(
         days,
         (row) {
-          bool hasActivity = random.nextDouble() > 0.6;
-          if (!hasActivity) return 0.0;
-          return random.nextDouble();
+          final currentDay = startDate.add(Duration(days: col * 7 + row));
+          final dateString = "\${currentDay.year}-\${currentDay.month.toString().padLeft(2, '0')}-\${currentDay.day.toString().padLeft(2, '0')}";
+          
+          if (currentDay.isAfter(today)) return 0.0;
+          
+          // Provide fixed high intensity neon color for authentic contributions
+          return activeDates.contains(dateString) ? 0.9 : 0.0;
         },
       ),
     );
