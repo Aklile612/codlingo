@@ -3,27 +3,27 @@ import 'dart:ui';
 class AppColors {
   AppColors._();
 
-  // Primary Brand Colors (Neon)
-  static const Color primary = Color(0xFF00FF81);       // Neon green
-  static const Color primaryDark = Color(0xFF00D16A);
-  static const Color primaryLight = Color(0xFF4DFF9F);
+  // Primary Brand Colors (Neon Cyberpunk)
+  static const Color primary = Color(0xFF00FF9F);       // Electric Neon Green
+  static const Color primaryDark = Color(0xFF00B36F);
+  static const Color primaryLight = Color(0xFF4DFFB9);
 
   // Accent Colors
-  static const Color xpBlue = Color(0xFF1CB0F6);        // XP bar blue
+  static const Color xpBlue = Color(0xFF22F0FF);        // Subtle Cyan
   static const Color xpBlueDark = Color(0xFF1899D6);
   static const Color streakOrange = Color(0xFFFF9600);   // Streak flame
   static const Color streakOrangeLight = Color(0xFFFFBF00);
   static const Color heartRed = Color(0xFFFF4B4B);       // Hearts / lives
   static const Color heartRedDark = Color(0xFFEA2B2B);
   static const Color gold = Color(0xFFFFD700);           // Achievement gold
-  static const Color purple = Color(0xFFCE82FF);         // League purple
+  static const Color purple = Color(0xFFC026FF);         // Intense Purple
 
-  // Background Colors (Dark Theme)
-  static const Color backgroundDark = Color(0xFF0A0C10);
-  static const Color backgroundCard = Color(0xFF13151A);
-  static const Color backgroundCardLight = Color(0xFF1E2129);
-  static const Color backgroundElevated = Color(0xFF262A34);
-  static const Color surfaceDark = Color(0xFF0D0F14);
+  // Background Colors (Deep Cyberpunk Dark Theme)
+  static const Color backgroundDark = Color(0xFF050505);
+  static const Color backgroundCard = Color(0xFF0F0F0F);
+  static const Color backgroundCardLight = Color(0xFF151515);
+  static const Color backgroundElevated = Color(0xFF1C1C1C);
+  static const Color surfaceDark = Color(0xFF080808);
 
   // Text Colors
   static const Color textPrimary = Color(0xFFFFFFFF);
@@ -32,14 +32,14 @@ class AppColors {
   static const Color textMuted = Color(0xFF4A6572);
 
   // Status Colors
-  static const Color success = Color(0xFF00FF81);
+  static const Color success = Color(0xFF00FF9F);
   static const Color warning = Color(0xFFFF9600);
   static const Color error = Color(0xFFFF4B4B);
-  static const Color info = Color(0xFF1CB0F6);
+  static const Color info = Color(0xFF22F0FF);
 
   // Gradient Presets
   static const List<Color> primaryGradient = [
-    Color(0xFF00FF81),
+    Color(0xFF00FF9F),
     Color(0xFF00D16A),
   ];
 
@@ -61,9 +61,9 @@ class AppColors {
   ];
 
   static const List<Color> backgroundGradient = [
-    Color(0xFF0A0C10),
-    Color(0xFF0C1014),
-    Color(0xFF050608),
+    Color(0xFF050505),
+    Color(0xFF0F0F0F),
+    Color(0xFF020202),
   ];
 
   // League Colors
@@ -73,9 +73,9 @@ class AppColors {
   static const Color leagueDiamond = Color(0xFF00D4FF);
 
   // Contribution Heatmap
-  static const Color heatmapEmpty = Color(0xFF1B2B33);
-  static const Color heatmapLevel1 = Color(0xFF0E4429);
-  static const Color heatmapLevel2 = Color(0xFF006D32);
-  static const Color heatmapLevel3 = Color(0xFF26A641);
-  static const Color heatmapLevel4 = Color(0xFF39D353);
+  static const Color heatmapEmpty = Color(0xFF0F0F0F);
+  static const Color heatmapLevel1 = Color(0xFF004D30);
+  static const Color heatmapLevel2 = Color(0xFF008050);
+  static const Color heatmapLevel3 = Color(0xFF00D182);
+  static const Color heatmapLevel4 = Color(0xFF00FF9F);
 }
