@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "474521559748",
+    "project_id": "codlingo-c49a3",
+    "storage_bucket": "codlingo-c49a3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:474521559748:android:a804c8c19ee19b4f9b9f91",
+        "android_client_info": {
+          "package_name": "com.example.codlingo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnizpbU4fD9fdNFEt6OLU9QF8WlYWkwOU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
