@@ -72,7 +72,10 @@ class HomeScreen extends ConsumerWidget {
             child: RefreshIndicator(
               color: AppColors.primary,
               backgroundColor: AppColors.backgroundCard,
-              onRefresh: () => ref.read(questsProvider.notifier).refreshQuests(),
+              onRefresh: () async {
+                await ref.read(authProvider.notifier).checkAuthStatus();
+                await ref.read(questsProvider.notifier).refreshQuests();
+              },
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
