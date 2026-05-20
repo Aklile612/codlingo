@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/entities/quest_entity.dart';
 
-class QuestCard extends StatefulWidget {
+class QuestCard extends StatelessWidget {
   final QuestEntity quest;
   final VoidCallback? onComplete;
   final VoidCallback? onTap;
@@ -14,62 +14,13 @@ class QuestCard extends StatefulWidget {
     this.onTap,
   });
 
-  @override
-  State<QuestCard> createState() => _QuestCardState();
-}
 
-class _QuestCardState extends State<QuestCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _checkController;
-  late Animation<double> _checkAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _checkAnimation = CurvedAnimation(
-      parent: _checkController,
-      curve: Curves.elasticOut,
-    );
-    if (widget.quest.isCompleted) {
-      _checkController.forward();
-    }
-  }
-
-  @override
-  void didUpdateWidget(QuestCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.quest.isCompleted && widget.quest.isCompleted) {
-      _checkController.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _checkController.dispose();
-    super.dispose();
-  }
-
-  Color get _questTypeColor {
-    switch (widget.quest.type) {
-      case QuestType.commit:
-        return AppColors.primary;
-      case QuestType.pullRequest:
-        return AppColors.xpBlue;
-      case QuestType.codeReview:
-        return AppColors.purple;
-      case QuestType.issueFix:
-        return AppColors.streakOrange;
-    }
-  }
 
   IconData get _questTypeIcon {
-    switch (widget.quest.type) {
+    if (quest.isCompleted) return Icons.check_circle_outline;
+    switch (quest.type) {
       case QuestType.commit:
-        return Icons.code;
+        return Icons.commit; // Similar to layout icon
       case QuestType.pullRequest:
         return Icons.merge_type;
       case QuestType.codeReview:
@@ -79,220 +30,149 @@ class _QuestCardState extends State<QuestCard>
     }
   }
 
-  Color get _difficultyColor {
-    switch (widget.quest.difficulty) {
-      case QuestDifficulty.easy:
-        return AppColors.primary;
-      case QuestDifficulty.medium:
-        return AppColors.streakOrange;
-      case QuestDifficulty.hard:
-        return AppColors.heartRed;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isCompleted = widget.quest.isCompleted;
+    final isCompleted = quest.isCompleted;
+    final progressVal = isCompleted ? 1.0 : (quest.currentCount / quest.targetCount);
+    final isPartiallyComplete = progressVal > 0 && !isCompleted;
+    
+    // Choose active color - neon green if active and progressed, purple if completed, else primary
+    final activeColor = isCompleted ? AppColors.purple : AppColors.primary;
 
     return GestureDetector(
-      onTap: widget.onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 350),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isCompleted
-              ? _questTypeColor.withValues(alpha: 0.08)
-              : AppColors.backgroundCard,
-          borderRadius: BorderRadius.circular(20),
+          color: AppColors.backgroundCard,
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isCompleted
-                ? _questTypeColor.withValues(alpha: 0.3)
-                : AppColors.backgroundCardLight,
-            width: isCompleted ? 1.5 : 1,
+            color: AppColors.backgroundCardLight.withValues(alpha: 0.5),
+            width: 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isCompleted
-                  ? _questTypeColor.withValues(alpha: 0.1)
-                  : Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
-        child: Row(
+        child: Column(
           children: [
-            // Quest type icon
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    _questTypeColor.withValues(alpha: 0.2),
-                    _questTypeColor.withValues(alpha: 0.05),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _questTypeColor.withValues(alpha: 0.2),
-                  width: 1,
-                ),
-              ),
-              child: Center(
-                child: Icon(
-                  _questTypeIcon,
-                  color: _questTypeColor,
-                  size: 24,
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            // Quest details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.quest.title,
-                          style: TextStyle(
-                            color: isCompleted
-                                ? AppColors.textTertiary
-                                : AppColors.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            decoration: isCompleted
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _difficultyColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          widget.quest.difficultyLabel,
-                          style: TextStyle(
-                            color: _difficultyColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
+            Row(
+              children: [
+                // Icon container
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isCompleted
+                        ? AppColors.purple.withValues(alpha: 0.1)
+                        : Colors.black.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.quest.description,
-                    style: const TextStyle(
-                      color: AppColors.textTertiary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
+                  child: Center(
+                    child: Icon(
+                      _questTypeIcon,
+                      color: activeColor,
+                      size: 24,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
+                ),
+                const SizedBox(width: 16),
+                // Quest Details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // XP reward
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.xpBlue.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.bolt,
-                              color: AppColors.xpBlue,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              '+${widget.quest.xpReward} XP',
-                              style: const TextStyle(
-                                color: AppColors.xpBlue,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        quest.title,
+                        style: TextStyle(
+                          color: isCompleted
+                              ? AppColors.textSecondary
+                              : AppColors.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      // Progress
-                      if (!isCompleted)
-                        Text(
-                          '${widget.quest.currentCount}/${widget.quest.targetCount}',
-                          style: const TextStyle(
-                            color: AppColors.textTertiary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          if (!isCompleted)
+                            Text(
+                              '${(progressVal * 100).toInt()}%',
+                              style: TextStyle(
+                                color: activeColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                              ),
+                            )
+                          else
+                            Text(
+                              '${quest.currentCount}/${quest.targetCount}',
+                              style: TextStyle(
+                                color: activeColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '•',
+                            style: TextStyle(
+                              color: activeColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${quest.xpReward} XP',
+                            style: TextStyle(
+                              color: activeColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
+                  ),
+                ),
+              ],
+            ),
+            if (!isCompleted) ...[
+              const SizedBox(height: 16),
+              // Progress Bar
+              Stack(
+                children: [
+                  Container(
+                    height: 4,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: progressVal.clamp(0.0, 1.0),
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: activeColor,
+                        borderRadius: BorderRadius.circular(2),
+                        boxShadow: [
+                          if (isPartiallyComplete)
+                            BoxShadow(
+                              color: activeColor.withValues(alpha: 0.5),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 10),
-            // Completion button
-            GestureDetector(
-              onTap: isCompleted ? null : widget.onComplete,
-              child: ScaleTransition(
-                scale: isCompleted
-                    ? _checkAnimation
-                    : const AlwaysStoppedAnimation(1.0),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isCompleted
-                        ? _questTypeColor
-                        : Colors.transparent,
-                    border: Border.all(
-                      color: isCompleted
-                          ? _questTypeColor
-                          : AppColors.textTertiary.withValues(alpha: 0.3),
-                      width: 2.5,
-                    ),
-                    boxShadow: isCompleted
-                        ? [
-                            BoxShadow(
-                              color: _questTypeColor.withValues(alpha: 0.4),
-                              blurRadius: 10,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: isCompleted
-                      ? const Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: 20,
-                        )
-                      : null,
-                ),
-              ),
-            ),
+            ],
           ],
         ),
       ),
