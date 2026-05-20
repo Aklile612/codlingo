@@ -204,4 +204,3 @@ class _XpProgressBarState extends State<XpProgressBar>
     );
   }
 }
-// codelingo-43
