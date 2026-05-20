@@ -69,5 +69,13 @@ class AppRouter {
         builder: (context, state) => const SettingsScreen(),
       ),
     ],
+    errorBuilder: (context, state) {
+      if (state.uri.toString().contains('callback')) {
+        return const LoginScreen();
+      }
+      return Scaffold(
+        body: Center(child: Text('Route not found: \${state.uri}')),
+      );
+    },
   );
 }
