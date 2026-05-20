@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
+import '../../providers/auth_providers.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
+class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
   late AnimationController _logoController;
   late AnimationController _fadeController;
@@ -64,9 +66,22 @@ class _SplashScreenState extends State<SplashScreen>
     _logoController.forward();
     await Future.delayed(const Duration(milliseconds: 600));
     _fadeController.forward();
-    await Future.delayed(const Duration(milliseconds: 2000));
+
+    // Check for cached auth token while animations play
+    await ref.read(authProvider.notifier).checkAuthStatus();
+    
+    // Wait for animation to finish
+    await Future.delayed(const Duration(milliseconds: 1200));
+
     if (mounted) {
-      context.go('/onboarding');
+      final authState = ref.read(authProvider);
+      if (authState.status == AuthStatus.authenticated) {
+        // User has a cached token — skip login, go straight to home
+        context.go('/home');
+      } else {
+        // No cached token — show onboarding/login
+        context.go('/onboarding');
+      }
     }
   }
 
