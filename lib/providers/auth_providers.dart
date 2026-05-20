@@ -190,6 +190,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             GamificationService.calculateLongestStreak(contributionDates),
         totalContributions:
             contributions['contributionCalendar']['totalContributions'] as int? ?? 0,
+        contributionDates: contributionDates,
         totalCommits:
             contributions['totalCommitContributions'] as int? ?? 0,
         totalPRs:
