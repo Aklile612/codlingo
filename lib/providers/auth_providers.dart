@@ -3,6 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../data/services/github_api_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/services/gamification_service.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:app_links/app_links.dart';
+import '../../core/constants/app_constants.dart';
 
 // GitHub API Service Provider
 final githubApiServiceProvider = Provider<GitHubApiService>((ref) {
@@ -49,8 +52,23 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   final GitHubApiService _githubApi;
   final FlutterSecureStorage _storage;
+  late final AppLinks _appLinks;
 
-  AuthNotifier(this._githubApi, this._storage) : super(const AuthState());
+  AuthNotifier(this._githubApi, this._storage) : super(const AuthState()) {
+    _initAppLinks();
+  }
+
+  void _initAppLinks() {
+    _appLinks = AppLinks();
+    _appLinks.uriLinkStream.listen((uri) {
+      if (uri.scheme == 'codlingo' && uri.host == 'callback') {
+        final code = uri.queryParameters['code'];
+        if (code != null) {
+          _handleGitHubCallback(code);
+        }
+      }
+    });
+  }
 
   /// Check if user is already authenticated
   Future<void> checkAuthStatus() async {
@@ -119,21 +137,44 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  /// Login with GitHub OAuth code
-  Future<void> loginWithGitHub(String code) async {
+  /// Launch native GitHub OAuth flow
+  Future<void> signInWithGitHub() async {
+    state = state.copyWith(status: AuthStatus.loading);
+    try {
+      final authUrl = Uri.parse(
+        'https://github.com/login/oauth/authorize?client_id=${AppConstants.githubClientId}&redirect_uri=${AppConstants.githubRedirectUri}&scope=read:user,repo',
+      );
+      if (!await launchUrl(authUrl, mode: LaunchMode.externalApplication)) {
+        throw Exception('Could not launch browser for OAuth');
+      }
+    } catch (e) {
+      state = state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: 'OAuth Launch failed: ${e.toString()}',
+      );
+    }
+  }
+
+  /// Handle callback internally after Deep Link is intercepted
+  Future<void> _handleGitHubCallback(String code) async {
     state = state.copyWith(status: AuthStatus.loading);
 
     try {
       final token = await _githubApi.exchangeCodeForToken(code);
       await _storage.write(key: 'github_token', value: token);
+      _githubApi.setAccessToken(token);
 
+      // 4. Fetch the real profile via our API layer (or use userCredential profile)
       final profile = await _githubApi.fetchUserProfile();
       final contributions = await _githubApi.fetchContributions(
         profile['login'] as String,
       );
 
-      final contributionDates =
-          _githubApi.extractContributionDates(contributions);
+      final contributionDates = _githubApi.extractContributionDates(contributions);
+      
+      // Attempt to restore persistent XP state safely out of memory if available
+      final savedXp = int.tryParse(await _storage.read(key: 'user_xp') ?? '0') ?? 0;
+      final savedLevel = int.tryParse(await _storage.read(key: 'user_level') ?? '1') ?? 1;
 
       final user = UserEntity(
         id: profile['id'].toString(),
@@ -141,6 +182,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         displayName: (profile['name'] as String?) ?? profile['login'] as String,
         avatarUrl: profile['avatar_url'] as String? ?? '',
         email: (profile['email'] as String?) ?? '',
+        xp: savedXp,
+        level: savedLevel,
         currentStreak: GamificationService.calculateStreak(contributionDates),
         longestStreak:
             GamificationService.calculateLongestStreak(contributionDates),
