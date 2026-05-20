@@ -341,6 +341,7 @@ class HomeScreen extends ConsumerWidget {
                       padding: const EdgeInsets.only(top: 32, bottom: 20),
                       child: GithubHeatmap(
                         totalContributions: user.totalContributions,
+                        contributionDates: user.contributionDates,
                       ),
                     ),
                   ),
