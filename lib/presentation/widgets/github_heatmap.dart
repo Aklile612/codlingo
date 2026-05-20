@@ -24,18 +24,22 @@ class GithubHeatmap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const int weeks = 52;
     const int days = 7;
     
-    // Map existing payload into an efficient fast-lookup set
     final Set<String> activeDates = contributionDates.map((d) {
-       return "\${d.year}-\${d.month.toString().padLeft(2, '0')}-\${d.day.toString().padLeft(2, '0')}";
+       return "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}";
     }).toSet();
 
-    // Reconstruct the 52-week horizontal matrix accurately
-    final today = DateTime.now();
-    DateTime startDate = today.subtract(const Duration(days: weeks * 7));
+    // Clamp the timeline explicitly strictly to the current 2026 year constraint
+    final today = DateTime.now(); 
+    DateTime startDate = DateTime(today.year, 1, 1);
+    
+    // adjust to nearest Monday/Sunday fallback properly so columns align natively
     startDate = startDate.subtract(Duration(days: startDate.weekday % 7));
+    
+    // Dynamically calculate the active structural weeks span bounded within 2026
+    final int daysDiff = today.difference(startDate).inDays;
+    final int weeks = (daysDiff / 7).ceil() + 1;
 
     List<List<double>> chartData = List.generate(
       weeks,
@@ -43,7 +47,7 @@ class GithubHeatmap extends StatelessWidget {
         days,
         (row) {
           final currentDay = startDate.add(Duration(days: col * 7 + row));
-          final dateString = "\${currentDay.year}-\${currentDay.month.toString().padLeft(2, '0')}-\${currentDay.day.toString().padLeft(2, '0')}";
+          final dateString = "${currentDay.year}-${currentDay.month.toString().padLeft(2, '0')}-${currentDay.day.toString().padLeft(2, '0')}";
           
           if (currentDay.isAfter(today)) return 0.0;
           
@@ -53,10 +57,9 @@ class GithubHeatmap extends StatelessWidget {
       ),
     );
 
-    // Mock months array derived from a start date (e.g., 1 year ago)
-    // We will align month labels over the scrolling grid.
-    final List<String> monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    // For simplicity, evenly spread 12 months over 52 columns.
+    // Render month labels mapped explicitly only to the active 2026 boundary lengths
+    final List<String> allMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final List<String> monthLabels = allMonths.sublist(0, today.month);
     
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -181,12 +184,19 @@ class GithubHeatmap extends StatelessWidget {
                                   children: List.generate(days, (rowIndex) {
                                     final intensity = chartData[colIndex][rowIndex];
                                     final bool hasActivity = intensity > 0.0;
+                                    
+                                    // Deep diagnostic: if the array arrived empty, paint the 0,0 box red.
+                                    Color blockColor = _getColorForIntensity(intensity);
+                                    if (colIndex == 0 && rowIndex == 0 && contributionDates.isEmpty) {
+                                      blockColor = Colors.red;
+                                    }
+
                                     return Container(
                                       width: 14,
                                       height: 14,
                                       margin: const EdgeInsets.only(bottom: 4),
                                       decoration: BoxDecoration(
-                                        color: _getColorForIntensity(intensity),
+                                        color: blockColor,
                                         borderRadius: BorderRadius.circular(3),
                                         border: Border.all(
                                           color: hasActivity 
