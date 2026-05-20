@@ -100,11 +100,12 @@ class QuestNotifier extends StateNotifier<QuestsState> {
       if (user != null && user.githubUsername != 'codlingo_demo') {
         final githubApi = _ref.read(githubApiServiceProvider);
 
-        final commits = await githubApi.countTodayCommits(user.githubUsername);
-        final prs = await githubApi.countTodayPRs(user.githubUsername);
-        final reviews = await githubApi.countTodayReviews(user.githubUsername);
-        final issues =
-            await githubApi.countTodayIssuesClosed(user.githubUsername);
+        final events = await githubApi.fetchTodayEvents(user.githubUsername);
+        
+        final commits = githubApi.countCommitsFromEvents(events);
+        final prs = githubApi.countPRsFromEvents(events);
+        final reviews = githubApi.countReviewsFromEvents(events);
+        final issues = githubApi.countIssuesClosedFromEvents(events);
 
         final updatedQuests = state.quests.map((quest) {
           switch (quest.type) {
@@ -140,6 +141,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
         state = state.copyWith(isLoading: false);
       }
     } catch (e) {
+      print("GITHUB REFRESH CATCH ERROR: \$e");
       state = state.copyWith(isLoading: false);
     }
   }
