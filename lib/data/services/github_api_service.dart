@@ -105,20 +105,20 @@ class GitHubApiService {
     return events;
   }
 
-  /// Count today's commits
-  Future<int> countTodayCommits(String username) async {
-    final events = await fetchTodayEvents(username);
-    return events
-        .where((e) => e['type'] == 'PushEvent')
-        .fold<int>(0, (sum, e) {
-      final commits = e['payload']?['commits'] as List?;
-      return sum + (commits?.length ?? 0);
-    });
+  /// Count today's commits from payload
+  int countCommitsFromEvents(List<Map<String, dynamic>> events) {
+    int commitCount = 0;
+    for (var e in events) {
+      if (e['type'] == 'PushEvent') {
+        final commits = e['payload']?['commits'] as List?;
+        commitCount += commits?.length ?? 0;
+      }
+    }
+    return commitCount;
   }
 
-  /// Count today's PRs
-  Future<int> countTodayPRs(String username) async {
-    final events = await fetchTodayEvents(username);
+  /// Count today's PRs from payload
+  int countPRsFromEvents(List<Map<String, dynamic>> events) {
     return events
         .where((e) =>
             e['type'] == 'PullRequestEvent' &&
@@ -126,17 +126,15 @@ class GitHubApiService {
         .length;
   }
 
-  /// Count today's reviews
-  Future<int> countTodayReviews(String username) async {
-    final events = await fetchTodayEvents(username);
+  /// Count today's reviews from payload
+  int countReviewsFromEvents(List<Map<String, dynamic>> events) {
     return events
         .where((e) => e['type'] == 'PullRequestReviewEvent')
         .length;
   }
 
-  /// Count today's issue closures
-  Future<int> countTodayIssuesClosed(String username) async {
-    final events = await fetchTodayEvents(username);
+  /// Count today's issue closures from payload
+  int countIssuesClosedFromEvents(List<Map<String, dynamic>> events) {
     return events
         .where((e) =>
             e['type'] == 'IssuesEvent' &&
