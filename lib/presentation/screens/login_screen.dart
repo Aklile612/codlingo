@@ -141,9 +141,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                         onPressed: authState.status == AuthStatus.loading
                             ? null
                             : () {
-                                // In production: launch GitHub OAuth flow
-                                // For demo: use demo login
-                                ref.read(authProvider.notifier).loginAsDemo();
+                                ref.read(authProvider.notifier).signInWithGitHub();
                               },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF24292E),
