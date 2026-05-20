@@ -2,8 +2,8 @@ class AppConstants {
   AppConstants._();
 
   // GitHub OAuth
-  static const String githubClientId = 'YOUR_GITHUB_CLIENT_ID';
-  static const String githubClientSecret = 'YOUR_GITHUB_CLIENT_SECRET';
+  static const String githubClientId = 'Ov23li73kAVDrY1srV1x';
+  static const String githubClientSecret = '745fa5db2e1054d8758f025fd5efb949e8392b30';
   static const String githubRedirectUri = 'codlingo://callback';
   static const String githubAuthUrl = 'https://github.com/login/oauth/authorize';
   static const String githubTokenUrl = 'https://github.com/login/oauth/access_token';
@@ -13,7 +13,7 @@ class AppConstants {
 
   // Gamification Constants
   static const int maxHearts = 5;
-  static const int heartRegenMinutes = 300; // 5 hours per heart
+  static const int heartRegenMinutes = 300; 
   static const int xpPerLevel = 100;
   static const int streakFreezeMax = 3;
 
@@ -22,10 +22,10 @@ class AppConstants {
   static const int xpPullRequest = 25;
   static const int xpCodeReview = 20;
   static const int xpIssueClosed = 15;
-  static const int xpStreakBonus = 5; // bonus per streak day (capped)
+  static const int xpStreakBonus = 5; 
   static const int xpStreakBonusCap = 50;
 
-  // Quest Types
+  
   static const String questCommit = 'commit';
   static const String questPullRequest = 'pull_request';
   static const String questCodeReview = 'code_review';
