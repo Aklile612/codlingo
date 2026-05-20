@@ -18,7 +18,7 @@ class AppColors {
   static const Color gold = Color(0xFFFFD700);           // Achievement gold
   static const Color purple = Color(0xFFC026FF);         // Intense Purple
 
-  // Background Colors (Deep Cyberpunk Dark Theme)
+  
   static const Color backgroundDark = Color(0xFF050505);
   static const Color backgroundCard = Color(0xFF0F0F0F);
   static const Color backgroundCardLight = Color(0xFF151515);
