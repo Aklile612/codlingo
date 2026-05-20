@@ -113,6 +113,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
               contributions['contributionCalendar']['totalContributions'] as int? ?? 0,
           totalCommits:
               contributions['totalCommitContributions'] as int? ?? 0,
+          contributionDates: contributionDates,
           totalPRs:
               contributions['totalPullRequestContributions'] as int? ?? 0,
           totalReviews:
