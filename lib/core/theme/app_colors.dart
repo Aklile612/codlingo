@@ -3,10 +3,10 @@ import 'dart:ui';
 class AppColors {
   AppColors._();
 
-  // Primary Brand Colors (Duolingo-inspired)
-  static const Color primary = Color(0xFF58CC02);       // Duolingo green
-  static const Color primaryDark = Color(0xFF46A302);
-  static const Color primaryLight = Color(0xFF7CDB36);
+  // Primary Brand Colors (Neon)
+  static const Color primary = Color(0xFF00FF81);       // Neon green
+  static const Color primaryDark = Color(0xFF00D16A);
+  static const Color primaryLight = Color(0xFF4DFF9F);
 
   // Accent Colors
   static const Color xpBlue = Color(0xFF1CB0F6);        // XP bar blue
@@ -19,11 +19,11 @@ class AppColors {
   static const Color purple = Color(0xFFCE82FF);         // League purple
 
   // Background Colors (Dark Theme)
-  static const Color backgroundDark = Color(0xFF131F24);
-  static const Color backgroundCard = Color(0xFF1B2B33);
-  static const Color backgroundCardLight = Color(0xFF233843);
-  static const Color backgroundElevated = Color(0xFF2B4150);
-  static const Color surfaceDark = Color(0xFF1A2C35);
+  static const Color backgroundDark = Color(0xFF0A0C10);
+  static const Color backgroundCard = Color(0xFF13151A);
+  static const Color backgroundCardLight = Color(0xFF1E2129);
+  static const Color backgroundElevated = Color(0xFF262A34);
+  static const Color surfaceDark = Color(0xFF0D0F14);
 
   // Text Colors
   static const Color textPrimary = Color(0xFFFFFFFF);
@@ -32,15 +32,15 @@ class AppColors {
   static const Color textMuted = Color(0xFF4A6572);
 
   // Status Colors
-  static const Color success = Color(0xFF58CC02);
+  static const Color success = Color(0xFF00FF81);
   static const Color warning = Color(0xFFFF9600);
   static const Color error = Color(0xFFFF4B4B);
   static const Color info = Color(0xFF1CB0F6);
 
   // Gradient Presets
   static const List<Color> primaryGradient = [
-    Color(0xFF58CC02),
-    Color(0xFF46A302),
+    Color(0xFF00FF81),
+    Color(0xFF00D16A),
   ];
 
   static const List<Color> xpGradient = [
@@ -61,9 +61,9 @@ class AppColors {
   ];
 
   static const List<Color> backgroundGradient = [
-    Color(0xFF131F24),
-    Color(0xFF1A2C35),
-    Color(0xFF0D1B21),
+    Color(0xFF0A0C10),
+    Color(0xFF0C1014),
+    Color(0xFF050608),
   ];
 
   // League Colors
