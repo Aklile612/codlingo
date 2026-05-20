@@ -1,5 +1,4 @@
 import 'dart:ui';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -184,19 +183,13 @@ class GithubHeatmap extends StatelessWidget {
                                   children: List.generate(days, (rowIndex) {
                                     final intensity = chartData[colIndex][rowIndex];
                                     final bool hasActivity = intensity > 0.0;
-                                    
-                                    // Deep diagnostic: if the array arrived empty, paint the 0,0 box red.
-                                    Color blockColor = _getColorForIntensity(intensity);
-                                    if (colIndex == 0 && rowIndex == 0 && contributionDates.isEmpty) {
-                                      blockColor = Colors.red;
-                                    }
 
                                     return Container(
                                       width: 14,
                                       height: 14,
                                       margin: const EdgeInsets.only(bottom: 4),
                                       decoration: BoxDecoration(
-                                        color: blockColor,
+                                        color: _getColorForIntensity(intensity),
                                         borderRadius: BorderRadius.circular(3),
                                         border: Border.all(
                                           color: hasActivity 
