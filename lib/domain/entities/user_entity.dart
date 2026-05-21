@@ -21,6 +21,7 @@ class UserEntity {
   final DateTime? lastActiveDate;
   final DateTime createdAt;
   final List<DateTime> contributionDates;
+  final Map<String, int>? contributionCounts;
 
   const UserEntity({
     required this.id,
@@ -45,6 +46,7 @@ class UserEntity {
     this.lastActiveDate,
     required this.createdAt,
     this.contributionDates = const [],
+    this.contributionCounts,
   });
 
   int get xpForCurrentLevel => xp % 100;
@@ -76,6 +78,7 @@ class UserEntity {
     DateTime? lastActiveDate,
     DateTime? createdAt,
     List<DateTime>? contributionDates,
+    Map<String, int>? contributionCounts,
   }) {
     return UserEntity(
       id: id ?? this.id,
@@ -100,6 +103,7 @@ class UserEntity {
       lastActiveDate: lastActiveDate ?? this.lastActiveDate,
       createdAt: createdAt ?? this.createdAt,
       contributionDates: contributionDates ?? this.contributionDates,
+      contributionCounts: contributionCounts ?? this.contributionCounts,
     );
   }
 
@@ -127,6 +131,7 @@ class UserEntity {
       'lastActiveDate': lastActiveDate?.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
       'contributionDates': contributionDates.map((d) => d.toIso8601String()).toList(),
+      'contributionCounts': contributionCounts ?? {},
     };
   }
 
@@ -159,6 +164,10 @@ class UserEntity {
               ?.map((e) => DateTime.parse(e as String))
               .toList() ??
           [],
+      contributionCounts: (map['contributionCounts'] as Map<String, dynamic>?)?.map(
+            (key, value) => MapEntry(key, (value as num).toInt()),
+          ) ??
+          null,
     );
   }
 }
