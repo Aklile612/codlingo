@@ -31,15 +31,7 @@ class QuestCard extends StatelessWidget {
   }
 
   Color get _questPrimaryColor {
-    switch (quest.type) {
-      case QuestType.commit:
-        return AppColors.primary; // Neon Green
-      case QuestType.pullRequest:
-        return AppColors.purple; // Neon Purple
-      case QuestType.codeReview:
-      case QuestType.issueFix:
-        return AppColors.info; // Neon Cyan
-    }
+    return AppColors.primary; // Neon Green for all quest types for consistent game vibe
   }
 
   @override
@@ -48,174 +40,147 @@ class QuestCard extends StatelessWidget {
     final progressVal = isCompleted ? 1.0 : (quest.currentCount / quest.targetCount);
     final isPartiallyComplete = progressVal > 0 && !isCompleted;
     
-    // Choose active color natively
     final activeColor = isCompleted ? _questPrimaryColor.withValues(alpha: 0.4) : _questPrimaryColor;
+    final textColor = isCompleted ? AppColors.textSecondary.withValues(alpha: 0.6) : Colors.white;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-            child: Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.65), // Deep dark glassmorphism
-                border: Border.all(
-                  color: isCompleted 
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : activeColor.withValues(alpha: 0.5),
-                  width: isCompleted ? 1 : 1.5,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141414), // Deep dark background
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: const Color(0xFF2A2A2A),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A2620), // Dark green hue for the box
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      _questTypeIcon,
+                      color: activeColor,
+                      size: 22,
+                    ),
+                  ),
                 ),
-                boxShadow: isPartiallyComplete || !isCompleted
-                    ? [
-                        BoxShadow(
-                          color: activeColor.withValues(alpha: 0.15),
-                          blurRadius: 30,
-                          spreadRadius: -5,
-                        ),
-                        // Inner glow illusion
-                        BoxShadow(
-                          color: activeColor.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          spreadRadius: 2,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      // Glowing Icon container
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            if (!isCompleted)
-                              BoxShadow(
-                                color: activeColor.withValues(alpha: 0.4),
-                                blurRadius: 10,
-                              ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(
-                            _questTypeIcon,
-                            color: isCompleted ? AppColors.textSecondary : activeColor,
-                            size: 26,
-                            shadows: [
-                              Shadow(
-                                color: isCompleted ? Colors.transparent : activeColor.withValues(alpha: 0.8),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      // Quest Details
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              quest.title,
-                              style: GoogleFonts.inter(
-                                color: isCompleted
-                                    ? AppColors.textSecondary.withValues(alpha: 0.6)
-                                    : Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                if (!isCompleted)
-                                  Text(
-                                    '${(progressVal * 100).toInt()}%',
-                                    style: GoogleFonts.spaceGrotesk(
-                                      color: activeColor,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w900,
-                                      shadows: [
-                                        Shadow(
-                                          color: activeColor.withValues(alpha: 0.8),
-                                          blurRadius: 8,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                const Spacer(),
-                                  Text(
-                                    '+${quest.xpReward} XP',
-                                    style: GoogleFonts.spaceGrotesk(
-                                      color: isCompleted ? AppColors.textSecondary.withValues(alpha: 0.5) : activeColor,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.5,
-                                      shadows: isCompleted ? null : [
-                                        Shadow(
-                                          color: activeColor.withValues(alpha: 0.8),
-                                          blurRadius: 15,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                Text(
+                  '+${quest.xpReward} XP',
+                  style: GoogleFonts.spaceGrotesk(
+                    color: activeColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    shadows: [
+                      Shadow(
+                        color: activeColor.withValues(alpha: 0.4),
+                        blurRadius: 10,
+                      )
                     ],
                   ),
-                  if (!isCompleted) ...[
-                    const SizedBox(height: 16),
-                    // Neon Progress Bar
-                    Container(
-                      height: 8,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.05),
-                        ),
-                      ),
-                      child: Stack(
-                        children: [
-                          FractionallySizedBox(
-                            widthFactor: progressVal.clamp(0.0, 1.0),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: activeColor,
-                                borderRadius: BorderRadius.circular(3),
-                                boxShadow: [
-                                  if (isPartiallyComplete)
-                                    BoxShadow(
-                                      color: activeColor.withValues(alpha: 0.8),
-                                      blurRadius: 10,
-                                      spreadRadius: 2,
-                                    ),
-                                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text(
+              quest.title,
+              style: GoogleFonts.inter(
+                color: textColor,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+            ),
+            if (!isCompleted) ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'PROGRESS',
+                    style: GoogleFonts.spaceGrotesk(
+                      color: const Color(0xFF707070),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                  Text(
+                    '${(progressVal * 100).toInt()}%',
+                    style: GoogleFonts.spaceGrotesk(
+                      color: const Color(0xFF707070),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 8,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF242424),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Stack(
+                  children: [
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: progressVal.clamp(0.0, 1.0),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: activeColor,
+                          borderRadius: BorderRadius.circular(4),
+                          boxShadow: [
+                            if (isPartiallyComplete)
+                              BoxShadow(
+                                color: activeColor.withValues(alpha: 0.6),
+                                blurRadius: 12,
+                                spreadRadius: -2,
                               ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Icon(
+                    Icons.history,
+                    size: 14,
+                    color: const Color(0xFF5A7265), // Greyish-green
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'LAST UPDATED: 2 MINS AGO',
+                    style: GoogleFonts.spaceGrotesk(
+                      color: const Color(0xFF5A7265),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
                 ],
               ),
-            ),
-          ),
+            ],
+          ],
         ),
       ),
     );
