@@ -163,4 +163,31 @@ class QuestEntity {
       ),
     ];
   }
+
+  static List<QuestEntity> generateWeeklyQuests(DateTime date) {
+    return [
+      QuestEntity(
+        id: 'quest_weekly_pr_${date.toIso8601String()}',
+        type: QuestType.pullRequest,
+        difficulty: QuestDifficulty.hard,
+        title: 'Open 5 PRs this week',
+        description: 'Create or merge 5 Pull Requests in a week',
+        icon: '🔀',
+        xpReward: 500,
+        targetCount: 5,
+        assignedDate: date,
+      ),
+      QuestEntity(
+        id: 'quest_weekly_issue_${date.toIso8601String()}',
+        type: QuestType.issueFix,
+        difficulty: QuestDifficulty.hard,
+        title: 'Fix 3 Issues',
+        description: 'Close or fix 3 GitHub issues in a week',
+        icon: '🐛',
+        xpReward: 300,
+        targetCount: 3,
+        assignedDate: date,
+      ),
+    ];
+  }
 }
