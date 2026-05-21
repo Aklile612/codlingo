@@ -345,6 +345,7 @@ class HomeScreen extends ConsumerWidget {
                       child: GithubHeatmap(
                         totalContributions: user.totalContributions,
                         contributionDates: user.contributionDates,
+                        contributionCounts: user.contributionCounts ?? const {},
                       ),
                     ),
                   ),
