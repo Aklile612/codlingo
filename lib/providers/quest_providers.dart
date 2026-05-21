@@ -5,11 +5,13 @@ import 'auth_providers.dart';
 // Daily quests state
 class QuestsState {
   final List<QuestEntity> quests;
+  final List<QuestEntity> weeklyQuests;
   final bool isLoading;
   final DateTime lastRefreshed;
 
   const QuestsState({
     this.quests = const [],
+    this.weeklyQuests = const [],
     this.isLoading = false,
     required this.lastRefreshed,
   });
@@ -26,11 +28,13 @@ class QuestsState {
 
   QuestsState copyWith({
     List<QuestEntity>? quests,
+    List<QuestEntity>? weeklyQuests,
     bool? isLoading,
     DateTime? lastRefreshed,
   }) {
     return QuestsState(
       quests: quests ?? this.quests,
+      weeklyQuests: weeklyQuests ?? this.weeklyQuests,
       isLoading: isLoading ?? this.isLoading,
       lastRefreshed: lastRefreshed ?? this.lastRefreshed,
     );
@@ -49,7 +53,8 @@ class QuestNotifier extends StateNotifier<QuestsState> {
   void _loadDailyQuests() {
     final today = DateTime.now();
     final quests = QuestEntity.generateDailyQuests(today);
-    state = state.copyWith(quests: quests, lastRefreshed: today);
+    final weeklyQuests = QuestEntity.generateWeeklyQuests(today);
+    state = state.copyWith(quests: quests, weeklyQuests: weeklyQuests, lastRefreshed: today);
   }
 
   /// Complete a quest
@@ -71,7 +76,24 @@ class QuestNotifier extends StateNotifier<QuestsState> {
       return quest;
     }).toList();
 
-    state = state.copyWith(quests: updatedQuests);
+    final updatedWeeklyQuests = state.weeklyQuests.map((quest) {
+      if (quest.id == questId && !quest.isCompleted) {
+        final completedQuest = quest.copyWith(
+          isCompleted: true,
+          currentCount: quest.targetCount,
+          completedAt: DateTime.now(),
+        );
+
+        // Award XP
+        final authNotifier = _ref.read(authProvider.notifier);
+        authNotifier.updateUserStats(xpGain: quest.xpReward);
+
+        return completedQuest;
+      }
+      return quest;
+    }).toList();
+
+    state = state.copyWith(quests: updatedQuests, weeklyQuests: updatedWeeklyQuests);
   }
 
   /// Update quest progress (partial completion)
@@ -132,8 +154,36 @@ class QuestNotifier extends StateNotifier<QuestsState> {
           }
         }).toList();
 
+        // For demo purposes, we will update weekly quests with the same values since
+        // the APIs simply recount today's events. Ideally, we would fetch the last 7 days events.
+        final updatedWeeklyQuests = state.weeklyQuests.map((quest) {
+          switch (quest.type) {
+            case QuestType.commit:
+              return quest.copyWith(
+                currentCount: commits,
+                isCompleted: commits >= quest.targetCount,
+              );
+            case QuestType.pullRequest:
+              return quest.copyWith(
+                currentCount: prs,
+                isCompleted: prs >= quest.targetCount,
+              );
+            case QuestType.codeReview:
+              return quest.copyWith(
+                currentCount: reviews,
+                isCompleted: reviews >= quest.targetCount,
+              );
+            case QuestType.issueFix:
+              return quest.copyWith(
+                currentCount: issues,
+                isCompleted: issues >= quest.targetCount,
+              );
+          }
+        }).toList();
+
         state = state.copyWith(
           quests: updatedQuests,
+          weeklyQuests: updatedWeeklyQuests,
           isLoading: false,
           lastRefreshed: DateTime.now(),
         );
