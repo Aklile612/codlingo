@@ -156,7 +156,7 @@ class GitHubApiService {
         .length;
   }
 
-  /// Extract contribution days as DateTime list
+  /// Extract contribution days as DateTime list (duplicates represent count)
   List<DateTime> extractContributionDates(Map<String, dynamic> contributions) {
     final calendar = contributions['contributionCalendar'] as Map<String, dynamic>;
     final weeks = calendar['weeks'] as List<dynamic>;
@@ -166,13 +166,35 @@ class GitHubApiService {
       final days = (week as Map<String, dynamic>)['contributionDays'] as List<dynamic>;
       for (final day in days) {
         final dayMap = day as Map<String, dynamic>;
-        if ((dayMap['contributionCount'] as int) > 0) {
-          dates.add(DateTime.parse(dayMap['date'] as String));
+        final count = dayMap['contributionCount'] as int;
+        if (count > 0) {
+          final date = DateTime.parse(dayMap['date'] as String);
+          for (var i = 0; i < count; i++) {
+            dates.add(date);
+          }
         }
       }
     }
 
     return dates;
+  }
+
+  /// Extract contribution counts keyed by ISO date string.
+  Map<String, int> extractContributionCounts(Map<String, dynamic> contributions) {
+    final calendar = contributions['contributionCalendar'] as Map<String, dynamic>;
+    final weeks = calendar['weeks'] as List<dynamic>;
+    final counts = <String, int>{};
+
+    for (final week in weeks) {
+      final days = (week as Map<String, dynamic>)['contributionDays'] as List<dynamic>;
+      for (final day in days) {
+        final dayMap = day as Map<String, dynamic>;
+        final date = dayMap['date'] as String;
+        counts[date] = (dayMap['contributionCount'] as int);
+      }
+    }
+
+    return counts;
   }
 
   /// Extract full contribution calendar for heatmap
