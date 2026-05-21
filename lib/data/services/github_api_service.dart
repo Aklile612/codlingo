@@ -125,7 +125,7 @@ class GitHubApiService {
       if (e['type'] == 'PushEvent') {
         final commits = e['payload']?['commits'] as List?;
         // If they fired a PushEvent, they inherently pushed at least one delta.
-        commitCount += commits?.length ?? 0 > 0 ? (commits?.length ?? 1) : 1;
+        commitCount += (commits?.length ?? 0) > 0 ? (commits?.length ?? 1) : 1;
       }
     }
     return commitCount;
