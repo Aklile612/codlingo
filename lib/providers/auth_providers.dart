@@ -85,6 +85,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
         final contributionDates =
             _githubApi.extractContributionDates(contributions);
+        final contributionCounts =
+          _githubApi.extractContributionCounts(contributions);
         final currentStreak =
             GamificationService.calculateStreak(contributionDates);
         final longestStreak =
@@ -114,6 +116,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           totalCommits:
               contributions['totalCommitContributions'] as int? ?? 0,
           contributionDates: contributionDates,
+            contributionCounts: contributionCounts,
           totalPRs:
               contributions['totalPullRequestContributions'] as int? ?? 0,
           totalReviews:
@@ -172,6 +175,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
 
       final contributionDates = _githubApi.extractContributionDates(contributions);
+      final contributionCounts = _githubApi.extractContributionCounts(contributions);
       
       // Attempt to restore persistent XP state safely out of memory if available
       final savedXp = int.tryParse(await _storage.read(key: 'user_xp') ?? '0') ?? 0;
@@ -191,6 +195,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         totalContributions:
             contributions['contributionCalendar']['totalContributions'] as int? ?? 0,
         contributionDates: contributionDates,
+        contributionCounts: contributionCounts,
         totalCommits:
             contributions['totalCommitContributions'] as int? ?? 0,
         totalPRs:
