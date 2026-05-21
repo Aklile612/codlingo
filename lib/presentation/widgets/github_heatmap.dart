@@ -6,11 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 class GithubHeatmap extends StatelessWidget {
   final int totalContributions;
   final List<DateTime> contributionDates;
+  final Map<String, int> contributionCounts;
   
   const GithubHeatmap({
     super.key,
     required this.totalContributions,
     this.contributionDates = const [],
+    this.contributionCounts = const {},
   });
 
   Color _getColorForIntensity(double intensity) {
@@ -24,12 +26,15 @@ class GithubHeatmap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const int days = 7;
-    
-    final Set<String> activeDates = contributionDates.map((d) {
-       return "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}";
-    }).toSet();
+    final Map<String, int> dateCounts = contributionCounts.isNotEmpty
+        ? contributionCounts
+        : <String, int>{
+            for (final d in contributionDates)
+              "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}": 1,
+          };
 
     final today = DateTime.now(); 
+    final todayString = "${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
     DateTime startDate = DateTime(today.year, 1, 1);
     
     startDate = startDate.subtract(Duration(days: startDate.weekday % 7));
@@ -45,9 +50,14 @@ class GithubHeatmap extends StatelessWidget {
           final currentDay = startDate.add(Duration(days: col * 7 + row));
           final dateString = "${currentDay.year}-${currentDay.month.toString().padLeft(2, '0')}-${currentDay.day.toString().padLeft(2, '0')}";
           
-          if (currentDay.isAfter(today)) return 0.0;
+          if (currentDay.isAfter(today) && dateString != todayString) return 0.0;
           
-          return activeDates.contains(dateString) ? 0.9 : 0.0;
+          final count = dateCounts[dateString] ?? 0;
+          if (count == 0) return 0.0;
+          if (count <= 2) return 0.25;
+          if (count <= 5) return 0.5;
+          if (count <= 10) return 0.75;
+          return 1.0;
         },
       ),
     );
@@ -170,10 +180,14 @@ class GithubHeatmap extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 2.0),
                                 child: Column(
                                   children: List.generate(days, (rowIndex) {
+                                    final currentDay = startDate.add(Duration(days: colIndex * 7 + rowIndex));
+                                    final dateString = "${currentDay.year}-${currentDay.month.toString().padLeft(2, '0')}-${currentDay.day.toString().padLeft(2, '0')}";
+                                    final isToday = dateString == todayString;
+                                    
                                     final intensity = chartData[colIndex][rowIndex];
                                     final bool hasActivity = intensity > 0.0;
-
-                                    return Container(
+                                    
+                                    Widget square = Container(
                                       width: 14,
                                       height: 14,
                                       margin: const EdgeInsets.only(bottom: 4),
@@ -183,8 +197,8 @@ class GithubHeatmap extends StatelessWidget {
                                         border: Border.all(
                                           color: hasActivity 
                                               ? AppColors.primary.withValues(alpha: 0.3) 
-                                              : Colors.transparent,
-                                          width: 0.5,
+                                              : (isToday ? AppColors.primary.withValues(alpha: 0.8) : Colors.transparent),
+                                          width: isToday && !hasActivity ? 1.5 : 0.5,
                                         ),
                                         boxShadow: hasActivity
                                             ? [
@@ -197,6 +211,9 @@ class GithubHeatmap extends StatelessWidget {
                                             : null,
                                       ),
                                     );
+
+                                    // Add blinking effect for today
+                                    return isToday ? _BlinkingTodaySquare(child: square) : square;
                                   }),
                                 ),
                               );
@@ -271,6 +288,45 @@ class GithubHeatmap extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(2),
       ),
+    );
+  }
+}
+
+class _BlinkingTodaySquare extends StatefulWidget {
+  final Widget child;
+
+  const _BlinkingTodaySquare({required this.child});
+
+  @override
+  _BlinkingTodaySquareState createState() => _BlinkingTodaySquareState();
+}
+
+class _BlinkingTodaySquareState extends State<_BlinkingTodaySquare>
+  with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat(reverse: true);
+    _animation = Tween<double>(begin: 0.3, end: 1.0).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _animation,
+      child: widget.child,
     );
   }
 }
