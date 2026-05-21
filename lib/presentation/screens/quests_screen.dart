@@ -272,143 +272,28 @@ class QuestsScreen extends ConsumerWidget {
                   ),
                 ),
 
-                // Mock Weekly Challenge 1
-                SliverToBoxAdapter(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.05),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(Icons.merge_type_rounded, color: AppColors.purple.withValues(alpha: 0.8), size: 24),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Open 5 PRs this week',
-                                      style: GoogleFonts.inter(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Container(
-                                      height: 4,
-                                      width: double.infinity,
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.8),
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                      child: FractionallySizedBox(
-                                        alignment: Alignment.centerLeft,
-                                        widthFactor: 0.4,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: AppColors.purple.withValues(alpha: 0.6),
-                                            borderRadius: BorderRadius.circular(2),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Text('+500 XP', style: GoogleFonts.spaceGrotesk(color: AppColors.purple.withValues(alpha: 0.8), fontWeight: FontWeight.w900, fontSize: 13)),
-                            ],
-                          ),
-                        ),
+                // Real Weekly Challenges List
+                if (questsState.isLoading)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(40.0),
+                      child: Center(
+                        child: CircularProgressIndicator(color: AppColors.primary),
                       ),
                     ),
-                  ),
-                ),
-
-                // Mock Weekly Challenge 2
-                SliverToBoxAdapter(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.4),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.05),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(Icons.bug_report_rounded, color: AppColors.info.withValues(alpha: 0.8), size: 24),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Fix 3 Issues',
-                                      style: GoogleFonts.inter(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Container(
-                                      height: 4,
-                                      width: double.infinity,
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.8),
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                      child: FractionallySizedBox(
-                                        alignment: Alignment.centerLeft,
-                                        widthFactor: 0.66,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: AppColors.info.withValues(alpha: 0.6),
-                                            borderRadius: BorderRadius.circular(2),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Text('+300 XP', style: GoogleFonts.spaceGrotesk(color: AppColors.info.withValues(alpha: 0.8), fontWeight: FontWeight.w900, fontSize: 13)),
-                            ],
-                          ),
-                        ),
-                      ),
+                  )
+                else
+                  SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final quest = questsState.weeklyQuests[index];
+                        return QuestCard(
+                          quest: quest,
+                        );
+                      },
+                      childCount: questsState.weeklyQuests.length,
                     ),
                   ),
-                ),
 
                 // Streak Multiplier Bottom
                 SliverToBoxAdapter(
