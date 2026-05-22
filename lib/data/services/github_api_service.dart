@@ -1,6 +1,21 @@
 import 'package:dio/dio.dart';
 import '../../core/constants/app_constants.dart';
 
+bool isSameUtcCalendarDay(DateTime first, DateTime second) {
+  final firstUtc = first.toUtc();
+  final secondUtc = second.toUtc();
+  return firstUtc.year == secondUtc.year &&
+      firstUtc.month == secondUtc.month &&
+      firstUtc.day == secondUtc.day;
+}
+
+bool isWithinLastDays(DateTime time, DateTime now, int days) {
+  final end = now.toUtc();
+  final start = end.subtract(Duration(days: days));
+  final value = time.toUtc();
+  return !value.isBefore(start) && value.isBefore(end.add(const Duration(days: 1)));
+}
+
 class GitHubApiService {
   late final Dio _dio;
   String? _accessToken;
@@ -89,33 +104,31 @@ class GitHubApiService {
 
   /// Fetch today's events, mapping natively to the precise Server-Side GMT boundary.
   Future<List<Map<String, dynamic>>> fetchTodayEvents(String username) async {
+    final events = await fetchRecentEvents(username, daysBack: 1);
+    final today = DateTime.now();
+
+    return events.where((event) {
+      final eventTime = DateTime.parse(event['created_at'] as String);
+      return isSameUtcCalendarDay(eventTime, today);
+    }).toList();
+  }
+
+  /// Fetch recent events from GitHub within the last [daysBack] days.
+  Future<List<Map<String, dynamic>>> fetchRecentEvents(String username,
+      {int daysBack = 7}) async {
     final response = await _dio.get(
       '/users/$username/events',
       queryParameters: {'per_page': 100},
     );
 
-    // Completely bypass emulator system time-drift by sourcing directly from GitHub Core.
-    String fallbackToday = DateTime.now().toUtc().toIso8601String().split('T')[0];
-    final serverDateHeader = response.headers.value('date');
-    if (serverDateHeader != null) {
-      try {
-        final serverNow = RegExp(r'\d{2} \w{3} \d{4}').firstMatch(serverDateHeader)?.group(0);
-        if (serverNow != null) {
-          // If true robust sync is needed, we will rely directly on the 24-hour subtraction below.
-        }
-      } catch (_) {}
-    }
-
-    final events = (response.data as List<dynamic>)
+    final now = DateTime.now();
+    return (response.data as List<dynamic>)
         .cast<Map<String, dynamic>>()
         .where((event) {
           final eventTime = DateTime.parse(event['created_at'] as String);
-          final diff = DateTime.now().toUtc().difference(eventTime).abs();
-          // Relax boundaries to allow for any timezone shifts naturally occurring.
-          return diff.inHours <= 24;
-    }).toList();
-
-    return events;
+          return isWithinLastDays(eventTime, now, daysBack);
+        })
+        .toList();
   }
 
   /// Count today's commits from payload
