@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/entities/quest_entity.dart';
 import 'auth_providers.dart';
@@ -123,11 +124,20 @@ class QuestNotifier extends StateNotifier<QuestsState> {
         final githubApi = _ref.read(githubApiServiceProvider);
 
         final events = await githubApi.fetchTodayEvents(user.githubUsername);
+        final weeklyEvents = await githubApi.fetchRecentEvents(
+          user.githubUsername,
+          daysBack: 7,
+        );
         
         final commits = githubApi.countCommitsFromEvents(events);
         final prs = githubApi.countPRsFromEvents(events);
         final reviews = githubApi.countReviewsFromEvents(events);
         final issues = githubApi.countIssuesClosedFromEvents(events);
+
+        final weeklyCommits = githubApi.countCommitsFromEvents(weeklyEvents);
+        final weeklyPrs = githubApi.countPRsFromEvents(weeklyEvents);
+        final weeklyReviews = githubApi.countReviewsFromEvents(weeklyEvents);
+        final weeklyIssues = githubApi.countIssuesClosedFromEvents(weeklyEvents);
 
         final updatedQuests = state.quests.map((quest) {
           switch (quest.type) {
@@ -160,23 +170,23 @@ class QuestNotifier extends StateNotifier<QuestsState> {
           switch (quest.type) {
             case QuestType.commit:
               return quest.copyWith(
-                currentCount: commits,
-                isCompleted: commits >= quest.targetCount,
+                currentCount: weeklyCommits,
+                isCompleted: weeklyCommits >= quest.targetCount,
               );
             case QuestType.pullRequest:
               return quest.copyWith(
-                currentCount: prs,
-                isCompleted: prs >= quest.targetCount,
+                currentCount: weeklyPrs,
+                isCompleted: weeklyPrs >= quest.targetCount,
               );
             case QuestType.codeReview:
               return quest.copyWith(
-                currentCount: reviews,
-                isCompleted: reviews >= quest.targetCount,
+                currentCount: weeklyReviews,
+                isCompleted: weeklyReviews >= quest.targetCount,
               );
             case QuestType.issueFix:
               return quest.copyWith(
-                currentCount: issues,
-                isCompleted: issues >= quest.targetCount,
+                currentCount: weeklyIssues,
+                isCompleted: weeklyIssues >= quest.targetCount,
               );
           }
         }).toList();
@@ -191,7 +201,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
         state = state.copyWith(isLoading: false);
       }
     } catch (e) {
-      print("GITHUB REFRESH CATCH ERROR: \$e");
+      debugPrint('GITHUB REFRESH CATCH ERROR: $e');
       state = state.copyWith(isLoading: false);
     }
   }
