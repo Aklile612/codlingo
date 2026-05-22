@@ -1,0 +1,90 @@
+"""
+Recommendations router — GET /recommendations.
+"""
+
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.core.dependencies import CurrentUser, DbSession
+from app.core.security import decrypt_token
+from app.schemas.recommendation import DeepRepoRecommendationResponse, RecommendationListResponse
+from app.services.github_service import github_service
+from app.services.recommendation_service import recommendation_service
+
+router = APIRouter(prefix="/recommendations", tags=["recommendations"])
+
+
+@router.get("", response_model=RecommendationListResponse)
+async def get_recommendations(
+    current_user: CurrentUser,
+    db: DbSession,
+    force_refresh: bool = False,
+) -> RecommendationListResponse:
+    """
+    Get personalized open-source recommendations (repos and issues).
+    Generates them on the fly if needed.
+    """
+    token = decrypt_token(current_user.encrypted_access_token)
+    username = current_user.github_username
+
+    if not current_user.top_languages:
+        # Ensure we have some data to work with
+        try:
+            repos = await github_service.fetch_user_repos(token, username)
+            langs = github_service.aggregate_languages(repos)
+            current_user.top_languages = langs
+            await db.commit()
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Could not reach GitHub API to fetch user profile",
+            )
+
+    # Generate fresh recommendations
+    # In a real app, you would read from `current_user.recommendations` checking `expires_at`
+    starred = await github_service.fetch_starred_repos(token)
+    recs = await recommendation_service.generate_recommendations(
+        token=token,
+        username=username,
+        top_languages=current_user.top_languages,
+        starred_repos=starred,
+    )
+
+    now = datetime.now(timezone.utc)
+    return RecommendationListResponse(
+        user_id=current_user.id,
+        github_username=username,
+        total=len(recs),
+        generated_at=now,
+        expires_at=now + timedelta(hours=6),
+        recommendations=recs,
+    )
+
+
+@router.get("/{owner}/{repo}", response_model=DeepRepoRecommendationResponse)
+async def get_deep_repo_recommendation(
+    owner: str,
+    repo: str,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> DeepRepoRecommendationResponse:
+    """
+    Get deep, detailed suggestions for a specific repository.
+    Includes PR opportunities and documentation improvements.
+    """
+    token = decrypt_token(current_user.encrypted_access_token)
+    repo_full_name = f"{owner}/{repo}"
+
+    try:
+        response = await recommendation_service.generate_deep_recommendations(
+            token=token,
+            repo_full_name=repo_full_name,
+            top_languages=current_user.top_languages,
+        )
+        return DeepRepoRecommendationResponse.model_validate(response)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to analyze repository: {exc}",
+        )
