@@ -73,20 +73,35 @@ class QuestNotifier extends StateNotifier<QuestsState> {
 
   void _loadDailyQuests() {
     final today = DateTime.now();
-    final quests = QuestEntity.generateDailyQuests(today);
-    final weeklyQuests = QuestEntity.generateWeeklyQuests(today);
-    state = state.copyWith(quests: quests, weeklyQuests: weeklyQuests, lastRefreshed: today);
+    // Strip fallback actionUrls — button will only show after backend provides real URLs
+    final quests = QuestEntity.generateDailyQuests(today)
+        .map((q) => q.copyWith(actionUrl: null))
+        .toList();
+    final weeklyQuests = QuestEntity.generateWeeklyQuests(today)
+        .map((q) => q.copyWith(actionUrl: null))
+        .toList();
+    state = state.copyWith(quests: quests, weeklyQuests: weeklyQuests, lastRefreshed: today, isLoading: true);
   }
 
   /// Fetch live recommendations from the backend and inject URLs into quests.
   Future<void> _fetchBackendRecommendations() async {
+    state = state.copyWith(isLoading: true);
     try {
       final backendApi = _ref.read(backendApiServiceProvider);
       final recResponse = await backendApi.fetchRecommendations();
       final rawRecs = recResponse['recommendations'] as List<dynamic>? ?? [];
       final recommendations = rawRecs.cast<Map<String, dynamic>>();
 
-      if (recommendations.isEmpty) return;
+      if (recommendations.isEmpty) {
+        // Fallback if AI essentially returned nothing
+        final fallbackQuests = state.quests.map((q) {
+           if (q.type == QuestType.pullRequest) return q.copyWith(actionUrl: 'https://github.com/flutter/flutter');
+           if (q.type == QuestType.issueFix) return q.copyWith(actionUrl: 'https://github.com/flutter/flutter/issues');
+           return q;
+        }).toList();
+        state = state.copyWith(isLoading: false, quests: fallbackQuests);
+        return;
+      }
 
       // 1. Set the Issue Fix URL to a specific issue from the Top Repository
       String? issueUrl;
@@ -157,11 +172,18 @@ class QuestNotifier extends StateNotifier<QuestsState> {
         quests: updatedQuests,
         weeklyQuests: updatedWeeklyQuests,
         recommendations: recommendations,
+        isLoading: false,
       );
 
       debugPrint('✅ Backend recommendations loaded: ${recommendations.length} repos, prUrl=$prUrl, issueUrl=$issueUrl');
     } catch (e) {
       debugPrint('⚠️ Backend recommendations unavailable on init: $e');
+      final forceQuests = state.quests.map((q) {
+         if (q.type == QuestType.pullRequest) return q.copyWith(actionUrl: 'https://github.com/flutter/flutter');
+         if (q.type == QuestType.issueFix) return q.copyWith(actionUrl: 'https://github.com/flutter/flutter/issues');
+         return q;
+      }).toList();
+      state = state.copyWith(isLoading: false, quests: forceQuests);
     }
   }
 
