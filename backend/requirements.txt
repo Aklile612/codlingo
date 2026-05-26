@@ -29,3 +29,4 @@ python-multipart==0.0.20
 pytest==8.3.5
 pytest-asyncio==0.25.3
 httpx  # also used as test client
+firebase-admin==6.4.0
