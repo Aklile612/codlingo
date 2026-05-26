@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../data/services/github_api_service.dart';
 import '../../data/services/backend_api_service.dart';
+import '../../data/services/push_notification_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/services/gamification_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -90,6 +92,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         try {
           _backendApi.setAccessToken(token);
           await _backendApi.loginWithGithubToken(token);
+          // Register for push notifications
+          await _registerFcmToken();
         } catch (_) {
           // Backend is optional — app works offline too
         }
@@ -175,6 +179,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// Initialize FCM, request permission, and upload the device token.
+  Future<void> _registerFcmToken() async {
+    try {
+      final pushService = PushNotificationService();
+      final fcmToken = await pushService.initialize();
+      if (fcmToken != null) {
+        await _backendApi.uploadDeviceToken(fcmToken);
+        // Listen for token refreshes and re-upload automatically
+        pushService.onTokenRefresh.listen((newToken) async {
+          debugPrint('🔔 Re-uploading refreshed FCM token');
+          await _backendApi.uploadDeviceToken(newToken);
+        });
+      }
+    } catch (e) {
+      debugPrint('⚠️ FCM registration failed (non-fatal): $e');
+    }
+  }
+
   /// Handle callback internally after Deep Link is intercepted
   Future<void> _handleGitHubCallback(String code) async {
     state = state.copyWith(status: AuthStatus.loading);
@@ -190,6 +212,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         await _backendApi.loginWithGithubToken(token);
         // Trigger background sync on our backend
         await _backendApi.syncProfile();
+        // Register for push notifications
+        await _registerFcmToken();
       } catch (_) {
         // Backend is optional
       }
