@@ -144,7 +144,6 @@ class QuestEntity {
         xpReward: 25,
         targetCount: 1,
         assignedDate: date,
-        actionUrl: 'https://github.com/flutter/flutter', // Fallback URL
       ),
       QuestEntity(
         id: 'quest_review_${date.toIso8601String()}',
@@ -167,7 +166,6 @@ class QuestEntity {
         xpReward: 15,
         targetCount: 1,
         assignedDate: date,
-        actionUrl: 'https://github.com/flutter/flutter/issues', // Fallback URL
       ),
     ];
   }
