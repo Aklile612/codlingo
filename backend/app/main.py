@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.routers import auth, quests, recommendations, sync
 from app.services.cache_service import cache_service
+from app.services.firebase_service import init_firebase
 
 settings = get_settings()
 
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Startup and shutdown events."""
     # Startup
     await cache_service.connect()
+    init_firebase()
     
     yield
     
