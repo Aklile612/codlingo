@@ -34,7 +34,6 @@ class QuestService:
         """
         logger.info("Verifying quest '%s' for user=%s", quest_type, username)
 
-        # 1. Fetch recent events (bypass cache or use very short TTL for real-time verification)
         events = await self.github.fetch_recent_events(token, username, per_page=100)
 
         # 2. Filter for events happening today (UTC bounding roughly aligns with app logic)
