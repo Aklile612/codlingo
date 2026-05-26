@@ -9,12 +9,14 @@ class QuestCard extends StatelessWidget {
   final QuestEntity quest;
   final VoidCallback? onComplete;
   final VoidCallback? onTap;
+  final bool isLoadingRecommendation;
 
   const QuestCard({
     super.key,
     required this.quest,
     this.onComplete,
     this.onTap,
+    this.isLoadingRecommendation = false,
   });
 
   IconData get _questTypeIcon {
@@ -185,7 +187,7 @@ class QuestCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (quest.actionUrl != null) ...[
+              if (quest.actionUrl != null) ...[ 
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
@@ -198,7 +200,7 @@ class QuestCard extends StatelessWidget {
                       }
                     },
                     style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: const Color(0xFF3A3A3A), width: 1.5),
+                      side: BorderSide(color: _questPrimaryColor.withValues(alpha: 0.4), width: 1.5),
                       backgroundColor: Colors.transparent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -213,6 +215,46 @@ class QuestCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.5,
                       ),
+                    ),
+                  ),
+                ),
+              ] else if (isLoadingRecommendation && (quest.type == QuestType.pullRequest || quest.type == QuestType.issueFix)) ...[
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: null, // Disabled while loading
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: const Color(0xFF2A2A2A), width: 1.5),
+                      backgroundColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 0),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: const Color(0xFF5A7265),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'FINDING REPO...',
+                          style: GoogleFonts.spaceGrotesk(
+                            color: const Color(0xFF5A7265),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
