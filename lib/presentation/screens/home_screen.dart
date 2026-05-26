@@ -329,6 +329,7 @@ class HomeScreen extends ConsumerWidget {
                         final quest = questsState.quests[index];
                         return QuestCard(
                           quest: quest,
+                          isLoadingRecommendation: questsState.isLoading,
                           onComplete: () {
                             ref.read(questsProvider.notifier).completeQuest(quest.id);
                           },
