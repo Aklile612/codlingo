@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/entities/quest_entity.dart';
+import '../data/services/backend_api_service.dart';
 import 'auth_providers.dart';
 
 // Daily quests state
@@ -9,12 +10,14 @@ class QuestsState {
   final List<QuestEntity> weeklyQuests;
   final bool isLoading;
   final DateTime lastRefreshed;
+  final List<Map<String, dynamic>> recommendations;
 
   const QuestsState({
     this.quests = const [],
     this.weeklyQuests = const [],
     this.isLoading = false,
     required this.lastRefreshed,
+    this.recommendations = const [],
   });
 
   int get completedCount => quests.where((q) => q.isCompleted).length;
@@ -32,12 +35,14 @@ class QuestsState {
     List<QuestEntity>? weeklyQuests,
     bool? isLoading,
     DateTime? lastRefreshed,
+    List<Map<String, dynamic>>? recommendations,
   }) {
     return QuestsState(
       quests: quests ?? this.quests,
       weeklyQuests: weeklyQuests ?? this.weeklyQuests,
       isLoading: isLoading ?? this.isLoading,
       lastRefreshed: lastRefreshed ?? this.lastRefreshed,
+      recommendations: recommendations ?? this.recommendations,
     );
   }
 }
@@ -114,7 +119,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
     state = state.copyWith(quests: updatedQuests);
   }
 
-  /// Refresh quests (re-check GitHub activity)
+  /// Refresh quests (re-check GitHub activity AND fetch backend recommendations)
   Future<void> refreshQuests() async {
     state = state.copyWith(isLoading: true);
 
@@ -139,6 +144,42 @@ class QuestNotifier extends StateNotifier<QuestsState> {
         final weeklyReviews = githubApi.countReviewsFromEvents(weeklyEvents);
         final weeklyIssues = githubApi.countIssuesClosedFromEvents(weeklyEvents);
 
+        // ── Fetch live recommendations from the backend ──
+        List<Map<String, dynamic>> recommendations = [];
+        try {
+          final backendApi = _ref.read(backendApiServiceProvider);
+          final recResponse = await backendApi.fetchRecommendations();
+          final rawRecs = recResponse['recommendations'] as List<dynamic>? ?? [];
+          recommendations = rawRecs.cast<Map<String, dynamic>>();
+        } catch (e) {
+          debugPrint('Backend recommendations unavailable: \$e');
+        }
+
+        // ── Inject live URLs into quest cards ──
+        // Find the best PR-related and Issue-related recommendation
+        String? prUrl;
+        String? issueUrl;
+        for (final rec in recommendations) {
+          final issuesList = rec['issues'] as List<dynamic>? ?? [];
+          final repoUrl = rec['repo_url'] as String? ?? '';
+          for (final issue in issuesList) {
+            final labels = (issue['labels'] as List<dynamic>? ?? []).cast<String>();
+            final url = issue['url'] as String? ?? '';
+            if (url.isEmpty) continue;
+
+            if (prUrl == null && (labels.contains('help wanted') || labels.contains('good first issue'))) {
+              prUrl = url;
+            }
+            if (issueUrl == null && (labels.contains('bug') || labels.contains('enhancement'))) {
+              issueUrl = url;
+            }
+          }
+          // Fallback: use the repo URL if no specific issue URL was found
+          prUrl ??= repoUrl;
+          issueUrl ??= repoUrl;
+          if (prUrl.isNotEmpty && issueUrl.isNotEmpty) break;
+        }
+
         final updatedQuests = state.quests.map((quest) {
           switch (quest.type) {
             case QuestType.commit:
@@ -150,6 +191,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
               return quest.copyWith(
                 currentCount: prs,
                 isCompleted: prs >= quest.targetCount,
+                actionUrl: prUrl ?? quest.actionUrl,
               );
             case QuestType.codeReview:
               return quest.copyWith(
@@ -160,12 +202,11 @@ class QuestNotifier extends StateNotifier<QuestsState> {
               return quest.copyWith(
                 currentCount: issues,
                 isCompleted: issues >= quest.targetCount,
+                actionUrl: issueUrl ?? quest.actionUrl,
               );
           }
         }).toList();
 
-        // For demo purposes, we will update weekly quests with the same values since
-        // the APIs simply recount today's events. Ideally, we would fetch the last 7 days events.
         final updatedWeeklyQuests = state.weeklyQuests.map((quest) {
           switch (quest.type) {
             case QuestType.commit:
@@ -177,6 +218,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
               return quest.copyWith(
                 currentCount: weeklyPrs,
                 isCompleted: weeklyPrs >= quest.targetCount,
+                actionUrl: prUrl ?? quest.actionUrl,
               );
             case QuestType.codeReview:
               return quest.copyWith(
@@ -187,6 +229,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
               return quest.copyWith(
                 currentCount: weeklyIssues,
                 isCompleted: weeklyIssues >= quest.targetCount,
+                actionUrl: issueUrl ?? quest.actionUrl,
               );
           }
         }).toList();
@@ -196,12 +239,13 @@ class QuestNotifier extends StateNotifier<QuestsState> {
           weeklyQuests: updatedWeeklyQuests,
           isLoading: false,
           lastRefreshed: DateTime.now(),
+          recommendations: recommendations,
         );
       } else {
         state = state.copyWith(isLoading: false);
       }
     } catch (e) {
-      debugPrint('GITHUB REFRESH CATCH ERROR: $e');
+      debugPrint('GITHUB REFRESH CATCH ERROR: \$e');
       state = state.copyWith(isLoading: false);
     }
   }
