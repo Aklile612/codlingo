@@ -57,7 +57,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
     // Check if ALREADY authenticated at startup
     final currentAuth = _ref.read(authProvider);
     if (currentAuth.status == AuthStatus.authenticated && currentAuth.accessToken != null) {
-      Future.microtask(() => _fetchBackendRecommendations());
+      Future.microtask(() => refreshQuests());
     }
 
     // Listen for future auth state changes
