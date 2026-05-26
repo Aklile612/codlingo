@@ -50,6 +50,7 @@ class User(Base, TimestampMixin):
     # ── Sync metadata ──────────────────────────────────────
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    fcm_device_token: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # ── Relationships ──────────────────────────────────────
     repositories: Mapped[list["UserRepository"]] = relationship(
