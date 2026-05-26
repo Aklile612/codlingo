@@ -83,8 +83,6 @@ class GitHubService:
                 return None
             raise
 
-    # ── User Repos ──────────────────────────────────────────
-
     async def fetch_user_repos(
         self, token: str, username: str, per_page: int = 100
     ) -> list[dict[str, Any]]:
@@ -371,7 +369,7 @@ class GitHubService:
             self._update_rate_limit(resp.headers)
             return resp.json()
 
-    # ── Utility: Aggregate Top Languages ────────────────────
+    
 
     def aggregate_languages(self, repos: list[dict[str, Any]]) -> dict[str, int]:
         """
@@ -388,7 +386,7 @@ class GitHubService:
         # Sort descending
         return dict(sorted(totals.items(), key=lambda x: x[1], reverse=True))
 
-    # ── Utility: Extract PR Patterns ────────────────────────
+    
 
     def extract_contribution_patterns(
         self, events: list[dict[str, Any]]
