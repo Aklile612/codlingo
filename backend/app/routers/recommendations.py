@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.dependencies import CurrentUser, DbSession
 from app.core.security import decrypt_token
 from app.schemas.recommendation import DeepRepoRecommendationResponse, RecommendationListResponse
+from app.services.cache_service import CacheService, cache_service
 from app.services.github_service import github_service
 from app.services.recommendation_service import recommendation_service
 
@@ -28,6 +29,13 @@ async def get_recommendations(
     token = decrypt_token(current_user.encrypted_access_token)
     username = current_user.github_username
 
+    # Check Redis cache first (24-hour TTL)
+    cache_key = cache_service.key_recommendations(current_user.id)
+    if not force_refresh:
+        cached = await cache_service.get(cache_key)
+        if cached:
+            return RecommendationListResponse.model_validate(cached)
+
     if not current_user.top_languages:
         # Ensure we have some data to work with
         try:
@@ -42,7 +50,6 @@ async def get_recommendations(
             )
 
     # Generate fresh recommendations
-    # In a real app, you would read from `current_user.recommendations` checking `expires_at`
     starred = await github_service.fetch_starred_repos(token)
     recs = await recommendation_service.generate_recommendations(
         token=token,
@@ -52,14 +59,19 @@ async def get_recommendations(
     )
 
     now = datetime.now(timezone.utc)
-    return RecommendationListResponse(
+    response = RecommendationListResponse(
         user_id=current_user.id,
         github_username=username,
         total=len(recs),
         generated_at=now,
-        expires_at=now + timedelta(hours=6),
+        expires_at=now + timedelta(hours=24),
         recommendations=recs,
     )
+
+    # Cache for 24 hours
+    await cache_service.set(cache_key, response.model_dump(mode="json"), ttl=CacheService.TTL_DAY)
+
+    return response
 
 
 @router.get("/{owner}/{repo}", response_model=DeepRepoRecommendationResponse)
