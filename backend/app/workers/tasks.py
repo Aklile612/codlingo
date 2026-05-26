@@ -40,20 +40,14 @@ def sync_user_github_data(self, user_id: str) -> dict:
 
             try:
                 token = decrypt_token(user.encrypted_access_token)
-                
-                # Fetch repos and aggregate languages
                 repos = await github_service.fetch_user_repos(token, user.github_username)
                 languages = github_service.aggregate_languages(repos)
-                
-                # Sync contributions
                 contribs = await github_service.fetch_contributions(token, user.github_username)
                 total_commits = contribs.get("totalCommitContributions", 0)
                 total_prs = contribs.get("totalPullRequestContributions", 0)
                 total_reviews = contribs.get("totalPullRequestReviewContributions", 0)
                 total_issues = contribs.get("totalIssueContributions", 0)
-                total_all = contribs.get("contributionCalendar", {}).get("totalContributions", 0)
-
-                # Update user
+                total_all = contribs.get("contributionCalendar", {}).get("totalContributions", 0)    
                 user.top_languages = languages
                 user.total_contributions = total_all
                 user.total_commits = total_commits
@@ -99,10 +93,6 @@ def refresh_user_recommendations(self, user_id: str) -> dict:
                     top_languages=user.top_languages,
                     starred_repos=starred,
                 )
-                
-                # They are automatically cached within `generate_recommendations`
-                # if not, the cache service TTL covers them.
-                
                 return {"status": "success", "recommendations_built": len(recs)}
             except Exception as exc:
                 logger.error("Recommendation refresh failed for user=%s: %s", user.github_username, exc)
