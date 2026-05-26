@@ -58,3 +58,36 @@ async def sync_profile(
         synced_at=current_user.last_synced_at,
         message="Profile sync complete",
     )
+
+
+# ── Device Token Registration ──────────────────────────────
+
+from pydantic import BaseModel  # noqa: E402
+
+
+class DeviceTokenRequest(BaseModel):
+    fcm_token: str
+
+
+class DeviceTokenResponse(BaseModel):
+    status: str
+    message: str
+
+
+@router.post("/device-token", response_model=DeviceTokenResponse)
+async def register_device_token(
+    payload: DeviceTokenRequest,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> DeviceTokenResponse:
+    """
+    Store the user's FCM device token so the backend can send push
+    notifications (streak reminders, new quests, etc.).
+    """
+    current_user.fcm_device_token = payload.fcm_token
+    await db.commit()
+
+    return DeviceTokenResponse(
+        status="ok",
+        message="Device token registered",
+    )
