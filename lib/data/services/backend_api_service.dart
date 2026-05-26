@@ -73,4 +73,18 @@ class BackendApiService {
     });
     return response.data;
   }
+
+  // ── Push Notifications ──────────────────────────────────
+
+  /// Upload FCM device token to backend for push notification targeting.
+  Future<void> uploadDeviceToken(String fcmToken) async {
+    try {
+      await _dio.post('/sync/device-token', data: {
+        'fcm_token': fcmToken,
+      });
+      debugPrint('✅ FCM token uploaded to backend');
+    } catch (e) {
+      debugPrint('⚠️ Failed to upload FCM token: $e');
+    }
+  }
 }
