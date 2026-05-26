@@ -24,6 +24,7 @@ class QuestEntity {
   final bool isCompleted;
   final DateTime assignedDate;
   final DateTime? completedAt;
+  final String? actionUrl;
 
   const QuestEntity({
     required this.id,
@@ -38,6 +39,7 @@ class QuestEntity {
     this.isCompleted = false,
     required this.assignedDate,
     this.completedAt,
+    this.actionUrl,
   });
 
   double get progress => targetCount > 0 ? (currentCount / targetCount).clamp(0.0, 1.0) : 0.0;
@@ -57,6 +59,7 @@ class QuestEntity {
     bool? isCompleted,
     DateTime? assignedDate,
     DateTime? completedAt,
+    String? actionUrl,
   }) {
     return QuestEntity(
       id: id ?? this.id,
@@ -71,6 +74,7 @@ class QuestEntity {
       isCompleted: isCompleted ?? this.isCompleted,
       assignedDate: assignedDate ?? this.assignedDate,
       completedAt: completedAt ?? this.completedAt,
+      actionUrl: actionUrl ?? this.actionUrl,
     );
   }
 
@@ -88,6 +92,7 @@ class QuestEntity {
       'isCompleted': isCompleted,
       'assignedDate': assignedDate.toIso8601String(),
       'completedAt': completedAt?.toIso8601String(),
+      'actionUrl': actionUrl,
     };
   }
 
@@ -111,6 +116,7 @@ class QuestEntity {
       isCompleted: map['isCompleted'] ?? false,
       assignedDate: DateTime.parse(map['assignedDate'] ?? DateTime.now().toIso8601String()),
       completedAt: map['completedAt'] != null ? DateTime.parse(map['completedAt']) : null,
+      actionUrl: map['actionUrl'],
     );
   }
 
@@ -138,6 +144,7 @@ class QuestEntity {
         xpReward: 25,
         targetCount: 1,
         assignedDate: date,
+        actionUrl: 'https://github.com/flutter/flutter', // Fallback URL
       ),
       QuestEntity(
         id: 'quest_review_${date.toIso8601String()}',
@@ -160,6 +167,7 @@ class QuestEntity {
         xpReward: 15,
         targetCount: 1,
         assignedDate: date,
+        actionUrl: 'https://github.com/flutter/flutter/issues', // Fallback URL
       ),
     ];
   }
