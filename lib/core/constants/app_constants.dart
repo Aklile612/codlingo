@@ -11,6 +11,10 @@ class AppConstants {
   static const String githubGraphqlUrl = 'https://api.github.com/graphql';
   static const List<String> githubScopes = ['read:user', 'repo', 'read:org'];
 
+  // Codelingo Backend Integration
+  // Use http://10.0.2.2:8000/api/v1 if you are using an Android Emulator
+  static const String apiBaseUrl = 'http://localhost:8000/api/v1';
+
   // Gamification Constants
   static const int maxHearts = 5;
   static const int heartRegenMinutes = 300; 
