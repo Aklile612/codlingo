@@ -22,7 +22,7 @@ class CacheService:
     """Async Redis cache with JSON serialization."""
 
     
-    TTL_SHORT = 300       # 5 min  — search results, issue lists
+    TTL_SHORT = 600     # 6 hours — search results, issue lists
     TTL_MEDIUM = 3600     # 1 hour — user profile, repos
     TTL_LONG = 21600      # 6 hours — recommendations
     TTL_DAY = 86400       # 24 hours — contribution history
