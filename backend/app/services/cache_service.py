@@ -21,7 +21,7 @@ settings = get_settings()
 class CacheService:
     """Async Redis cache with JSON serialization."""
 
-    # Default TTLs (seconds)
+    
     TTL_SHORT = 300       # 5 min  — search results, issue lists
     TTL_MEDIUM = 3600     # 1 hour — user profile, repos
     TTL_LONG = 21600      # 6 hours — recommendations
@@ -53,7 +53,6 @@ class CacheService:
             raise RuntimeError("CacheService not connected — call connect() first")
         return self._redis
 
-    # ── Core Operations ─────────────────────────────────────
 
     async def get(self, key: str) -> Any | None:
         """Get a cached value, deserialized from JSON."""
