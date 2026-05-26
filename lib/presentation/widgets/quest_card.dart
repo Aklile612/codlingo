@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/entities/quest_entity.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class QuestCard extends StatelessWidget {
   final QuestEntity quest;
@@ -161,24 +162,61 @@ class QuestCard extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(
-                    Icons.history,
-                    size: 14,
-                    color: const Color(0xFF5A7265), // Greyish-green
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'LAST UPDATED: 2 MINS AGO',
-                    style: GoogleFonts.spaceGrotesk(
-                      color: const Color(0xFF5A7265),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                    ),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.history,
+                        size: 14,
+                        color: const Color(0xFF5A7265),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'LAST UPDATED: recently',
+                        style: GoogleFonts.spaceGrotesk(
+                          color: const Color(0xFF5A7265),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
+              if (quest.actionUrl != null) ...[
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final uri = Uri.parse(quest.actionUrl!);
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: const Color(0xFF3A3A3A), width: 1.5),
+                      backgroundColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 0),
+                    ),
+                    child: Text(
+                      'GO TO REPO',
+                      style: GoogleFonts.spaceGrotesk(
+                        color: _questPrimaryColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),
