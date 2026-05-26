@@ -250,6 +250,7 @@ class QuestsScreen extends ConsumerWidget {
                         final quest = questsState.quests[index];
                         return QuestCard(
                           quest: quest,
+                          isLoadingRecommendation: questsState.isLoading,
                         );
                       },
                       childCount: questsState.quests.length,
@@ -289,6 +290,7 @@ class QuestsScreen extends ConsumerWidget {
                         final quest = questsState.weeklyQuests[index];
                         return QuestCard(
                           quest: quest,
+                          isLoadingRecommendation: questsState.isLoading,
                         );
                       },
                       childCount: questsState.weeklyQuests.length,
