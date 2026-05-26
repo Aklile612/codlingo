@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../data/services/github_api_service.dart';
+import '../../data/services/backend_api_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/services/gamification_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,6 +11,11 @@ import '../../core/constants/app_constants.dart';
 // GitHub API Service Provider
 final githubApiServiceProvider = Provider<GitHubApiService>((ref) {
   return GitHubApiService();
+});
+
+// Backend API Service Provider
+final backendApiServiceProvider = Provider<BackendApiService>((ref) {
+  return BackendApiService();
 });
 
 // Secure Storage Provider
@@ -51,10 +57,11 @@ class AuthState {
 // Auth Notifier
 class AuthNotifier extends StateNotifier<AuthState> {
   final GitHubApiService _githubApi;
+  final BackendApiService _backendApi;
   final FlutterSecureStorage _storage;
   late final AppLinks _appLinks;
 
-  AuthNotifier(this._githubApi, this._storage) : super(const AuthState()) {
+  AuthNotifier(this._githubApi, this._backendApi, this._storage) : super(const AuthState()) {
     _initAppLinks();
   }
 
@@ -78,6 +85,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final token = await _storage.read(key: 'github_token');
       if (token != null && token.isNotEmpty) {
         _githubApi.setAccessToken(token);
+
+        // Also register with our backend
+        try {
+          _backendApi.setAccessToken(token);
+          await _backendApi.loginWithGithubToken(token);
+        } catch (_) {
+          // Backend is optional — app works offline too
+        }
+
         final profile = await _githubApi.fetchUserProfile();
         final contributions = await _githubApi.fetchContributions(
           profile['login'] as String,
@@ -167,6 +183,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final token = await _githubApi.exchangeCodeForToken(code);
       await _storage.write(key: 'github_token', value: token);
       _githubApi.setAccessToken(token);
+
+      // Register with the backend
+      try {
+        _backendApi.setAccessToken(token);
+        await _backendApi.loginWithGithubToken(token);
+        // Trigger background sync on our backend
+        await _backendApi.syncProfile();
+      } catch (_) {
+        // Backend is optional
+      }
 
       // 4. Fetch the real profile via our API layer (or use userCredential profile)
       final profile = await _githubApi.fetchUserProfile();
@@ -296,8 +322,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 final authProvider =
     StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   final githubApi = ref.watch(githubApiServiceProvider);
+  final backendApi = ref.watch(backendApiServiceProvider);
   final storage = ref.watch(secureStorageProvider);
-  return AuthNotifier(githubApi, storage);
+  return AuthNotifier(githubApi, backendApi, storage);
 });
 
 // Convenience providers
