@@ -103,47 +103,51 @@ class QuestNotifier extends StateNotifier<QuestsState> {
         return;
       }
 
-      // 1. Set the Issue Fix URL to a specific issue from the Top Repository
-      String? issueUrl;
-      for (final rec in recommendations) {
-        final issuesList = rec['issues'] as List<dynamic>? ?? [];
-        
-        // Priority 1: Find a bug or enhancement
-        for (final issue in issuesList) {
-          final url = issue['url'] as String? ?? '';
-          final labels = (issue['labels'] as List<dynamic>? ?? []).cast<String>();
-          if (url.isNotEmpty && (labels.contains('bug') || labels.contains('enhancement') || labels.contains('good first issue'))) {
-            issueUrl = url;
-            break;
-          }
-        }
-        
-        // Priority 2: Take any issue if no perfect labels found
-        if (issueUrl == null) {
-           for (final issue in issuesList) {
-             final url = issue['url'] as String? ?? '';
-             if (url.isNotEmpty) {
-               issueUrl = url;
-               break;
-             }
-           }
-        }
-        
-        if (issueUrl != null) break;
-      }
-
-      // 2. Set the Pull Request URL to a completely different Repository generically (for Feature additions)
+      // 1. Set the Pull Request URL strictly to the Top Ranked Repository (index 0)
       String? prUrl;
-      if (recommendations.length > 1) {
-        // Point the PR to the 2nd ranked repository so they don't do both quests on the same repo
-        prUrl = recommendations[1]['repo_url'] as String?;
-      } else if (recommendations.isNotEmpty) {
-        // Fallback to 1st repo if only 1 was returned
+      if (recommendations.isNotEmpty) {
         prUrl = recommendations[0]['repo_url'] as String?;
       }
 
-      final fallbackRepoUrl = recommendations.isNotEmpty ? recommendations[0]['repo_url'] as String? : '';
+      // 2. Set the Issue Fix URL to a completely DIFFERENT repository (skip index 0)
+      String? issueUrl;
+      if (recommendations.length > 1) {
+        for (int i = 1; i < recommendations.length; i++) {
+          final rec = recommendations[i];
+          final issuesList = rec['issues'] as List<dynamic>? ?? [];
+          
+          // Priority 1: Find a bug or enhancement
+          for (final issue in issuesList) {
+            final url = issue['url'] as String? ?? '';
+            final labels = (issue['labels'] as List<dynamic>? ?? []).cast<String>();
+            if (url.isNotEmpty && (labels.contains('bug') || labels.contains('enhancement') || labels.contains('good first issue'))) {
+              issueUrl = url;
+              break;
+            }
+          }
+          
+          // Priority 2: Take any issue if no perfect labels found
+          if (issueUrl == null) {
+             for (final issue in issuesList) {
+               final url = issue['url'] as String? ?? '';
+               if (url.isNotEmpty) {
+                 issueUrl = url;
+                 break;
+               }
+             }
+          }
+          
+          if (issueUrl != null) break;
+        }
+      }
+
       
+      if (issueUrl == null && recommendations.isNotEmpty) {
+        
+        issueUrl = '${recommendations[0]['repo_url']}/issues';
+      }
+      
+      final fallbackRepoUrl = recommendations.isNotEmpty ? recommendations[0]['repo_url'] as String? : '';
       prUrl ??= fallbackRepoUrl;
       issueUrl ??= fallbackRepoUrl;
 
@@ -176,8 +180,10 @@ class QuestNotifier extends StateNotifier<QuestsState> {
       );
 
       debugPrint('✅ Backend recommendations loaded: ${recommendations.length} repos, prUrl=$prUrl, issueUrl=$issueUrl');
-    } catch (e) {
-      debugPrint('⚠️ Backend recommendations unavailable on init: $e');
+    } catch (e, st) {
+      debugPrint('⚠️ Backend recommendations unavailable on init!');
+      debugPrint('Error: ${e.toString()}');
+      debugPrint('StackTrace: $st');
       final forceQuests = state.quests.map((q) {
          if (q.type == QuestType.pullRequest) return q.copyWith(actionUrl: 'https://github.com/flutter/flutter');
          if (q.type == QuestType.issueFix) return q.copyWith(actionUrl: 'https://github.com/flutter/flutter/issues');
@@ -275,33 +281,35 @@ class QuestNotifier extends StateNotifier<QuestsState> {
           final recResponse = await backendApi.fetchRecommendations();
           final rawRecs = recResponse['recommendations'] as List<dynamic>? ?? [];
           recommendations = rawRecs.cast<Map<String, dynamic>>();
-        } catch (e) {
-          debugPrint('Backend recommendations unavailable: \$e');
+        } catch (e, st) {
+          debugPrint('Backend recommendations unavailable: $e');
+          debugPrint('Stack: $st');
         }
 
         // ── Inject live URLs into quest cards ──
-        // Find the best PR-related and Issue-related recommendation
+        // PR → top ranked repo (index 0), Issue → different repo (index 1+)
         String? prUrl;
-        String? issueUrl;
-        for (final rec in recommendations) {
-          final issuesList = rec['issues'] as List<dynamic>? ?? [];
-          final repoUrl = rec['repo_url'] as String? ?? '';
-          for (final issue in issuesList) {
-            final labels = (issue['labels'] as List<dynamic>? ?? []).cast<String>();
-            final url = issue['url'] as String? ?? '';
-            if (url.isEmpty) continue;
+        if (recommendations.isNotEmpty) {
+          prUrl = recommendations[0]['repo_url'] as String?;
+        }
 
-            if (prUrl == null && (labels.contains('help wanted') || labels.contains('good first issue'))) {
-              prUrl = url;
+        String? issueUrl;
+        if (recommendations.length > 1) {
+          for (int i = 1; i < recommendations.length; i++) {
+            final rec = recommendations[i];
+            final issuesList = rec['issues'] as List<dynamic>? ?? [];
+            for (final issue in issuesList) {
+              final url = issue['url'] as String? ?? '';
+              if (url.isNotEmpty) {
+                issueUrl = url;
+                break;
+              }
             }
-            if (issueUrl == null && (labels.contains('bug') || labels.contains('enhancement'))) {
-              issueUrl = url;
-            }
+            if (issueUrl != null) break;
           }
-          // Fallback: use the repo URL if no specific issue URL was found
-          prUrl ??= repoUrl;
-          issueUrl ??= repoUrl;
-          if (prUrl.isNotEmpty && issueUrl.isNotEmpty) break;
+        }
+        if (issueUrl == null && recommendations.isNotEmpty) {
+          issueUrl = '${recommendations[0]['repo_url']}/issues';
         }
 
         final updatedQuests = state.quests.map((quest) {
