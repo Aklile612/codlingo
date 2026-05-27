@@ -1,17 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
-import '../../providers/leaderboard_providers.dart';
+import '../../domain/entities/league_entry_entity.dart';
 import '../../providers/auth_providers.dart';
-import '../widgets/league_badge.dart';
+import '../../providers/leaderboard_providers.dart';
 
-class LeaderboardScreen extends ConsumerWidget {
+class LeaderboardScreen extends ConsumerStatefulWidget {
   const LeaderboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LeaderboardScreen> createState() => _LeaderboardScreenState();
+}
+
+class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+      () => ref.read(leaderboardProvider.notifier).refreshLeaderboard(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final leaderboardState = ref.watch(leaderboardProvider);
     final currentUser = ref.watch(currentUserProvider);
+    final entries = leaderboardState.entries;
 
     return Scaffold(
       body: Container(
@@ -23,490 +37,657 @@ class LeaderboardScreen extends ConsumerWidget {
           ),
         ),
         child: SafeArea(
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // Header
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Leaderboard',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Compete with devs worldwide',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+          child: RefreshIndicator(
+            color: AppColors.primary,
+            backgroundColor: AppColors.backgroundCard,
+            onRefresh: () =>
+                ref.read(leaderboardProvider.notifier).refreshLeaderboard(),
+            child: CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
               ),
-
-              // Period tabs
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      _PeriodTab(
-                        label: 'This Week',
-                        isActive:
-                            leaderboardState.selectedPeriod == 'weekly',
-                        onTap: () => ref
-                            .read(leaderboardProvider.notifier)
-                            .switchPeriod('weekly'),
-                      ),
-                      const SizedBox(width: 8),
-                      _PeriodTab(
-                        label: 'This Month',
-                        isActive:
-                            leaderboardState.selectedPeriod == 'monthly',
-                        onTap: () => ref
-                            .read(leaderboardProvider.notifier)
-                            .switchPeriod('monthly'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Your league card
-              if (currentUser != null)
+              slivers: [
                 SliverToBoxAdapter(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          _getTierColor(currentUser.leagueTier)
-                              .withValues(alpha: 0.12),
-                          _getTierColor(currentUser.leagueTier)
-                              .withValues(alpha: 0.03),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: _getTierColor(currentUser.leagueTier)
-                            .withValues(alpha: 0.2),
-                      ),
-                    ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: Row(
                       children: [
-                        LeagueBadge(
-                          tier: currentUser.leagueTier,
-                          size: 52,
+                        const Expanded(
+                          child: Text(
+                            'Leaderboard',
+                            style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.8,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${currentUser.leagueTier} League',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: _getTierColor(
-                                    currentUser.leagueTier,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${currentUser.weeklyXp} XP this week',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
+                        IconButton(
+                          onPressed: () => ref
+                              .read(leaderboardProvider.notifier)
+                              .refreshLeaderboard(),
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-
-              // Top 3 podium
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: _buildPodium(leaderboardState.entries.take(3).toList()),
-                ),
-              ),
-
-              // Rankings header
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: AppColors.xpBlue,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'Only live users are shown here.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary.withValues(alpha: 0.85),
                       ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Rankings',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-
-              // Full ranking list
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final entry = leaderboardState.entries[index];
-                    final isCurrentUser =
-                        entry.userId == currentUser?.id;
-
-                    return Container(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 3,
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _PeriodTab(
+                            label: 'This Week',
+                            isActive: leaderboardState.selectedPeriod == 'weekly',
+                            onTap: () => ref
+                                .read(leaderboardProvider.notifier)
+                                .switchPeriod('weekly'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _PeriodTab(
+                            label: 'This Month',
+                            isActive: leaderboardState.selectedPeriod == 'monthly',
+                            onTap: () => ref
+                                .read(leaderboardProvider.notifier)
+                                .switchPeriod('monthly'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (leaderboardState.isLoading && entries.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isCurrentUser
-                            ? AppColors.primary.withValues(alpha: 0.08)
-                            : AppColors.backgroundCard,
-                        borderRadius: BorderRadius.circular(16),
-                        border: isCurrentUser
-                            ? Border.all(
-                                color: AppColors.primary.withValues(alpha: 0.3),
-                              )
-                            : null,
-                      ),
-                      child: Row(
-                        children: [
-                          // Rank
-                          SizedBox(
-                            width: 32,
-                            child: Text(
-                              _getRankDisplay(entry.rank),
-                              style: TextStyle(
-                                fontSize: entry.rank <= 3 ? 20 : 16,
-                                fontWeight: FontWeight.w800,
-                                color: entry.rank <= 3
-                                    ? _getRankColor(entry.rank)
-                                    : AppColors.textTertiary,
+                    ),
+                  )
+                else if (leaderboardState.errorMessage != null &&
+                    entries.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _StatusState(
+                      title: leaderboardState.errorMessage!,
+                      subtitle: 'Pull down to retry or tap refresh.',
+                      icon: Icons.wifi_off_rounded,
+                    ),
+                  )
+                else if (entries.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _StatusState(
+                      title: 'No users yet',
+                      subtitle:
+                          'When real users sync activity, rankings will appear here.',
+                      icon: Icons.leaderboard_rounded,
+                    ),
+                  )
+                else ...[
+                  SliverToBoxAdapter(
+                    child: _LeaderHeroCard(entry: entries.first),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          color: AppColors.backgroundCard,
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(2),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          // Avatar
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: _getTierColor(entry.leagueTier)
-                                .withValues(alpha: 0.2),
-                            child: Text(
-                              entry.username[0].toUpperCase(),
-                              style: TextStyle(
-                                color: _getTierColor(entry.leagueTier),
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // Name
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        entry.username,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: isCurrentUser
-                                              ? AppColors.primary
-                                              : AppColors.textPrimary,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Ranked by live XP',
+                                    style: TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
                                     ),
-                                    if (isCurrentUser) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.primary
-                                              .withValues(alpha: 0.15),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: const Text(
-                                          'YOU',
-                                          style: TextStyle(
-                                            color: AppColors.primary,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                Text(
-                                  '🔥 ${entry.currentStreak} day streak',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.textTertiary,
                                   ),
-                                ),
-                              ],
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'The top row, podium, and list are all real users.',
+                                    style: TextStyle(
+                                      color: AppColors.textTertiary,
+                                      fontWeight: FontWeight.w500,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          // XP
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                '${entry.weeklyXp}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.xpBlue,
-                                ),
-                              ),
-                              const Text(
-                                'XP',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.textTertiary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+                      child: _TopThreeStrip(
+                        entries: entries.take(3).toList(),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                      child: Text(
+                        'All Rankings',
+                        style: TextStyle(
+                          color: AppColors.textSecondary.withValues(alpha: 0.9),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverList.builder(
+                    itemCount: entries.length,
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      final isCurrentUser = currentUser != null &&
+                          entry.userId == currentUser.id;
+
+                      return _RankTile(
+                        entry: entry,
+                        isCurrentUser: isCurrentUser,
+                      );
+                    },
+                  ),
+                  if (currentUser != null)
+                    SliverToBoxAdapter(
+                      child: Container(
+                        margin: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(28),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppColors.backgroundCard,
+                              AppColors.backgroundCardLight.withValues(alpha: 0.35),
                             ],
                           ),
-                        ],
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            _AvatarBadge(
+                              avatarUrl: currentUser.avatarUrl,
+                              username: currentUser.githubUsername,
+                              radius: 24,
+                              ringColor: AppColors.primary,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Your placement',
+                                    style: TextStyle(
+                                      color: AppColors.textTertiary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11,
+                                      letterSpacing: 1.0,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    currentUser.githubUsername,
+                                    style: const TextStyle(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 16,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${currentUser.currentStreak} Day Streak',
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '${leaderboardState.selectedPeriod == 'monthly' ? currentUser.xp : currentUser.weeklyXp} XP',
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                  childCount: leaderboardState.entries.length,
-                ),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
-            ],
+                    ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildPodium(List entries) {
-    if (entries.length < 3) return const SizedBox();
+class _LeaderHeroCard extends StatelessWidget {
+  const _LeaderHeroCard({required this.entry});
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        // 2nd place
-        _buildPodiumItem(entries[1], 2, 80),
-        const SizedBox(width: 8),
-        // 1st place
-        _buildPodiumItem(entries[0], 1, 100),
-        const SizedBox(width: 8),
-        // 3rd place
-        _buildPodiumItem(entries[2], 3, 65),
-      ],
-    );
-  }
+  final LeagueEntryEntity entry;
 
-  Widget _buildPodiumItem(dynamic entry, int rank, double height) {
-    final color = _getRankColor(rank);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(_getRankDisplay(rank), style: const TextStyle(fontSize: 24)),
-        const SizedBox(height: 4),
-        CircleAvatar(
-          radius: rank == 1 ? 28 : 22,
-          backgroundColor: color.withValues(alpha: 0.2),
-          child: Text(
-            entry.username[0].toUpperCase(),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.gold.withValues(alpha: 0.25),
+            AppColors.backgroundCard,
+          ],
+        ),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Text(
+            '1',
             style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: rank == 1 ? 20 : 16,
+              color: AppColors.gold,
+              fontSize: 30,
+              fontWeight: FontWeight.w900,
             ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          entry.username,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+          const SizedBox(width: 14),
+          _AvatarBadge(
+            avatarUrl: entry.avatarUrl,
+            username: entry.username,
+            radius: 27,
+            ringColor: AppColors.gold,
           ),
-          overflow: TextOverflow.ellipsis,
-        ),
-        Text(
-          '${entry.weeklyXp} XP',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: color,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          width: 72,
-          height: height,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                color.withValues(alpha: 0.3),
-                color.withValues(alpha: 0.1),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.username,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${entry.currentStreak} Day Streak',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(12),
-            ),
-            border: Border.all(
-              color: color.withValues(alpha: 0.2),
+          ),
+          Text(
+            '${entry.weeklyXp} XP',
+            style: const TextStyle(
+              color: AppColors.gold,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
             ),
           ),
-          child: Center(
+        ],
+      ),
+    );
+  }
+}
+
+class _TopThreeStrip extends StatelessWidget {
+  const _TopThreeStrip({required this.entries});
+
+  final List<LeagueEntryEntity> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final colors = [
+      AppColors.gold,
+      AppColors.leagueSilver,
+      AppColors.leagueBronze,
+    ];
+
+    return SizedBox(
+      height: 124,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: entries.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          final color = colors[index.clamp(0, 2)];
+          return Container(
+            width: 150,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.backgroundCard,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '#${entry.rank}',
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  entry.username,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${entry.weeklyXp} XP',
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RankTile extends StatelessWidget {
+  const _RankTile({required this.entry, required this.isCurrentUser});
+
+  final LeagueEntryEntity entry;
+  final bool isCurrentUser;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isCurrentUser
+            ? AppColors.primary.withValues(alpha: 0.1)
+            : AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isCurrentUser
+              ? AppColors.primary.withValues(alpha: 0.35)
+              : AppColors.backgroundCardLight,
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 34,
             child: Text(
-              '$rank',
+              '#${entry.rank}',
               style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: color.withValues(alpha: 0.5),
+                color: isCurrentUser ? AppColors.primary : AppColors.textTertiary,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
-        ),
-      ],
+          _AvatarBadge(
+            avatarUrl: entry.avatarUrl,
+            username: entry.username,
+            radius: 20,
+            ringColor: _tierColor(entry.leagueTier),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isCurrentUser ? '${entry.username} (you)' : entry.username,
+                  style: TextStyle(
+                    color: isCurrentUser
+                        ? AppColors.primary
+                        : AppColors.textPrimary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${entry.currentStreak} Day Streak',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${entry.weeklyXp} XP',
+            style: TextStyle(
+              color: _tierColor(entry.leagueTier),
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
 
-  String _getRankDisplay(int rank) {
-    switch (rank) {
-      case 1:
-        return '🥇';
-      case 2:
-        return '🥈';
-      case 3:
-        return '🥉';
-      default:
-        return '#$rank';
-    }
+class _AvatarBadge extends StatelessWidget {
+  const _AvatarBadge({
+    required this.avatarUrl,
+    required this.username,
+    required this.radius,
+    required this.ringColor,
+  });
+
+  final String avatarUrl;
+  final String username;
+  final double radius;
+  final Color ringColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = username.isEmpty ? '?' : username[0].toUpperCase();
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: ringColor.withValues(alpha: 0.55)),
+      ),
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: AppColors.backgroundCardLight,
+        backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+        child: avatarUrl.isEmpty
+            ? Text(
+                initial,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              )
+            : null,
+      ),
+    );
   }
+}
 
-  Color _getRankColor(int rank) {
-    switch (rank) {
-      case 1:
-        return AppColors.gold;
-      case 2:
-        return AppColors.leagueSilver;
-      case 3:
-        return AppColors.leagueBronze;
-      default:
-        return AppColors.textTertiary;
-    }
-  }
+class _StatusState extends StatelessWidget {
+  const _StatusState({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
 
-  Color _getTierColor(String tier) {
-    switch (tier.toLowerCase()) {
-      case 'diamond':
-        return AppColors.leagueDiamond;
-      case 'gold':
-        return AppColors.leagueGold;
-      case 'silver':
-        return AppColors.leagueSilver;
-      default:
-        return AppColors.leagueBronze;
-    }
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: AppColors.textTertiary, size: 42),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
   }
 }
 
 class _PeriodTab extends StatelessWidget {
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
   const _PeriodTab({
     required this.label,
     required this.isActive,
     required this.onTap,
   });
 
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           color: isActive
-              ? AppColors.xpBlue.withValues(alpha: 0.12)
+              ? AppColors.primary.withValues(alpha: 0.16)
               : AppColors.backgroundCard,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isActive
-                ? AppColors.xpBlue.withValues(alpha: 0.3)
+                ? AppColors.primary.withValues(alpha: 0.45)
                 : AppColors.backgroundCardLight,
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isActive ? AppColors.xpBlue : AppColors.textTertiary,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isActive ? AppColors.primary : AppColors.textTertiary,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+Color _tierColor(String tier) {
+  switch (tier.toLowerCase()) {
+    case 'diamond':
+      return AppColors.leagueDiamond;
+    case 'gold':
+      return AppColors.leagueGold;
+    case 'silver':
+      return AppColors.leagueSilver;
+    default:
+      return AppColors.leagueBronze;
   }
 }
