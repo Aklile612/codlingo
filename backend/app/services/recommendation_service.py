@@ -13,6 +13,7 @@ Algorithm:
 """
 
 import logging
+import random
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -92,9 +93,15 @@ class RecommendationService:
         """
         logger.info("Generating recommendations for user=%s", username)
 
-        # 1. Determine the user's top 5 languages
+        # 1. Determine the user's top languages (extract up to 10 for variety pool)
         sorted_langs = sorted(top_languages.items(), key=lambda x: x[1], reverse=True)
-        top_langs = [lang for lang, _ in sorted_langs[:5]]
+        available_langs = [lang for lang, _ in sorted_langs[:10]]
+
+        # Pick 3 random languages heavily favoring the overall pool but maintaining entropy
+        if len(available_langs) > 3:
+            top_langs = random.sample(available_langs, 3)
+        else:
+            top_langs = available_langs
 
         if not top_langs:
             top_langs = ["Python", "JavaScript", "TypeScript"]
@@ -172,6 +179,9 @@ class RecommendationService:
                 patterns=patterns,
             )
 
+            # Apply a random jitter factor (1.0 to 1.3) to dynamically shuffle identically-scored repos
+            score *= random.uniform(1.0, 1.3)
+
             scored.append({
                 "issue": issue,
                 "repo_full_name": repo_full_name,
@@ -200,9 +210,14 @@ class RecommendationService:
 
         # 7. Build final recommendations
         ranked_repos = sorted(grouped.values(), key=lambda x: x["score"], reverse=True)
+        
+        # Inject final list randomization to completely eliminate rigid ranking repetition
+        top_pool = ranked_repos[:15]
+        random.shuffle(top_pool)
+        
         recommendations = []
 
-        for repo_data in ranked_repos[:max_results]:
+        for repo_data in top_pool[:max_results]:
             repo_full_name = repo_data["repo_full_name"]
 
             # Fetch repo metadata if needed
