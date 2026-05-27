@@ -30,14 +30,22 @@ class LeagueEntryEntity {
   }
 
   factory LeagueEntryEntity.fromMap(Map<String, dynamic> map) {
+    int parseInt(dynamic value) {
+      if (value is int) return value;
+      if (value is num) return value.toInt();
+      if (value is String) return int.tryParse(value) ?? 0;
+      return 0;
+    }
+
     return LeagueEntryEntity(
-      userId: map['userId'] ?? '',
-      username: map['username'] ?? '',
-      avatarUrl: map['avatarUrl'] ?? '',
-      weeklyXp: map['weeklyXp'] ?? 0,
-      rank: map['rank'] ?? 0,
-      leagueTier: map['leagueTier'] ?? 'Bronze',
-      currentStreak: map['currentStreak'] ?? 0,
+      userId: (map['userId'] ?? map['user_id'] ?? '').toString(),
+      username: (map['username'] ?? map['github_username'] ?? '').toString(),
+      avatarUrl: (map['avatarUrl'] ?? map['avatar_url'] ?? '').toString(),
+      weeklyXp: parseInt(map['weeklyXp'] ?? map['weekly_xp'] ?? map['xp']),
+      rank: parseInt(map['rank']),
+      leagueTier: (map['leagueTier'] ?? map['league_tier'] ?? 'Bronze')
+          .toString(),
+      currentStreak: parseInt(map['currentStreak'] ?? map['current_streak']),
     );
   }
 }
