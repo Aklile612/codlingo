@@ -170,12 +170,13 @@ class GitHubService:
 
     # ── Contributions (GraphQL) ─────────────────────────────
 
-    async def fetch_contributions(self, token: str, username: str) -> dict[str, Any]:
+    async def fetch_contributions(self, token: str, username: str, force_refresh: bool = False) -> dict[str, Any]:
         """Fetch contribution stats via GitHub GraphQL API."""
         cache_key = self.cache.key_user_contributions(username)
-        cached = await self.cache.get(cache_key)
-        if cached:
-            return cached
+        if not force_refresh:
+            cached = await self.cache.get(cache_key)
+            if cached:
+                return cached
 
         query = """
         query($username: String!) {
