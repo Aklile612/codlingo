@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.routers import auth, quests, recommendations, sync
+from app.routers import auth, leaderboard, quests, recommendations, sync
 from app.services.cache_service import cache_service
 from app.services.firebase_service import init_firebase
 
@@ -52,6 +52,7 @@ def create_app() -> FastAPI:
     app.include_router(sync.router, prefix="/api/v1")
     app.include_router(recommendations.router, prefix="/api/v1")
     app.include_router(quests.router, prefix="/api/v1")
+    app.include_router(leaderboard.router, prefix="/api/v1")
 
     # ── Health Check ────────────────────────────────────────
     @app.get("/health", tags=["system"])
