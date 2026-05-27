@@ -7,7 +7,6 @@ import '../../core/constants/app_constants.dart';
 /// scoring, and quest verification — the app just displays results.
 class BackendApiService {
   late final Dio _dio;
-  String? _accessToken;
 
   BackendApiService() {
     _dio = Dio(BaseOptions(
@@ -22,7 +21,6 @@ class BackendApiService {
   }
 
   void setAccessToken(String token) {
-    _accessToken = token;
     _dio.options.headers['Authorization'] = 'Bearer $token';
   }
 
@@ -58,6 +56,37 @@ class BackendApiService {
       String owner, String repo) async {
     final response = await _dio.get('/recommendations/$owner/$repo');
     return response.data;
+  }
+
+  // ── Leaderboard ─────────────────────────────────────────
+
+  /// Fetch leaderboard users sorted by backend ranking rules.
+  Future<List<Map<String, dynamic>>> fetchLeaderboard({
+    required String period,
+    int limit = 50,
+  }) async {
+    final response = await _dio.get(
+      '/leaderboard',
+      queryParameters: {
+        'period': period,
+        'limit': limit,
+      },
+    );
+
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      return const [];
+    }
+
+    final entries = data['entries'];
+    if (entries is! List) {
+      return const [];
+    }
+
+    return entries
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   // ── Quest Verification ──────────────────────────────────
