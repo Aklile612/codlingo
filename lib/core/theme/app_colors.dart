@@ -9,14 +9,14 @@ class AppColors {
   static const Color primaryLight = Color(0xFF4DFFB9);
 
   // Accent Colors
-  static const Color xpBlue = Color(0xFF22F0FF);        // Subtle Cyan
-  static const Color xpBlueDark = Color(0xFF1899D6);
-  static const Color streakOrange = Color(0xFFFF9600);   // Streak flame
-  static const Color streakOrangeLight = Color(0xFFFFBF00);
-  static const Color heartRed = Color(0xFFFF4B4B);       // Hearts / lives
-  static const Color heartRedDark = Color(0xFFEA2B2B);
-  static const Color gold = Color(0xFFFFD700);           // Achievement gold
-  static const Color purple = Color(0xFFC026FF);         // Intense Purple
+  static const Color xpBlue = primary;
+  static const Color xpBlueDark = primaryDark;
+  static const Color streakOrange = primary;
+  static const Color streakOrangeLight = primaryLight;
+  static const Color heartRed = primary;
+  static const Color heartRedDark = primaryDark;
+  static const Color gold = primary;
+  static const Color purple = primary;
 
   
   static const Color backgroundDark = Color(0xFF050505);
@@ -32,33 +32,20 @@ class AppColors {
   static const Color textMuted = Color(0xFF4A6572);
 
   // Status Colors
-  static const Color success = Color(0xFF00FF9F);
-  static const Color warning = Color(0xFFFF9600);
-  static const Color error = Color(0xFFFF4B4B);
-  static const Color info = Color(0xFF22F0FF);
+  static const Color success = primary;
+  static const Color warning = primary;
+  static const Color error = primary;
+  static const Color info = primary;
 
   // Gradient Presets
   static const List<Color> primaryGradient = [
-    Color(0xFF00FF9F),
-    Color(0xFF00D16A),
+    primary,
+    primaryDark,
   ];
 
-  static const List<Color> xpGradient = [
-    Color(0xFF1CB0F6),
-    Color(0xFF1899D6),
-  ];
-
-  static const List<Color> streakGradient = [
-    Color(0xFFFFBF00),
-    Color(0xFFFF9600),
-    Color(0xFFFF6B00),
-  ];
-
-  static const List<Color> heartGradient = [
-    Color(0xFFFF6B6B),
-    Color(0xFFFF4B4B),
-    Color(0xFFEA2B2B),
-  ];
+  static const List<Color> xpGradient = primaryGradient;
+  static const List<Color> streakGradient = primaryGradient;
+  static const List<Color> heartGradient = primaryGradient;
 
   static const List<Color> backgroundGradient = [
     Color(0xFF050505),
@@ -67,10 +54,10 @@ class AppColors {
   ];
 
   // League Colors
-  static const Color leagueBronze = Color(0xFFCD7F32);
-  static const Color leagueSilver = Color(0xFFC0C0C0);
-  static const Color leagueGold = Color(0xFFFFD700);
-  static const Color leagueDiamond = Color(0xFF00D4FF);
+  static const Color leagueBronze = Color(0xFF004D30); // Very dim green
+  static const Color leagueSilver = Color(0xFF008050); // Mid green
+  static const Color leagueGold = primaryDark;
+  static const Color leagueDiamond = primary;
 
   // Contribution Heatmap
   static const Color heatmapEmpty = Color(0xFF0F0F0F);
