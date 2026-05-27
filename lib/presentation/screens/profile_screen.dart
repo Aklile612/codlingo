@@ -7,7 +7,6 @@ import '../widgets/streak_flame_widget.dart';
 import '../widgets/hearts_indicator.dart';
 import '../widgets/xp_progress_bar.dart';
 import '../widgets/stat_card.dart';
-import '../widgets/contribution_heatmap.dart';
 import '../widgets/league_badge.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -23,8 +22,6 @@ class ProfileScreen extends ConsumerWidget {
       );
     }
 
-    final demoContributions = generateDemoContributions();
-
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -38,20 +35,20 @@ class ProfileScreen extends ConsumerWidget {
           child: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
-              // Header with settings
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Profile',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                          letterSpacing: -0.5,
+                      const Expanded(
+                        child: Text(
+                          'Profile',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.8,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -66,163 +63,120 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
 
-              // Profile card
               SliverToBoxAdapter(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        AppColors.backgroundCard,
-                        AppColors.backgroundCardLight.withValues(alpha: 0.5),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppColors.backgroundCard,
+                          AppColors.backgroundCardLight.withValues(alpha: 0.35),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            _ProfileAvatar(user: user),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user.displayName.isNotEmpty
+                                        ? user.displayName
+                                        : user.githubUsername,
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '@${user.githubUsername}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textTertiary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      LeagueBadge(
+                                        tier: user.leagueTier,
+                                        size: 22,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '${user.leagueTier} League',
+                                        style: const TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _MiniMetric(
+                                label: 'LEVEL',
+                                value: 'LVL ${user.level}',
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _MiniMetric(
+                                label: 'XP',
+                                value: '${user.xp}',
+                                color: AppColors.xpBlue,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _MiniMetric(
+                                label: 'STREAK',
+                                value: '${user.currentStreak}',
+                                color: AppColors.streakOrange,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: AppColors.backgroundCardLight,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      // Avatar and name
-                      Row(
-                        children: [
-                          // Avatar
-                          Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: AppColors.primaryGradient,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.3),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                user.displayName.isNotEmpty
-                                    ? user.displayName[0].toUpperCase()
-                                    : user.githubUsername[0].toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.displayName.isNotEmpty
-                                      ? user.displayName
-                                      : user.githubUsername,
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '@${user.githubUsername}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    LeagueBadge(
-                                      tier: user.leagueTier,
-                                      size: 24,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${user.leagueTier} League',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      // Quick stats row
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildQuickStat(
-                            '🔥', '${user.currentStreak}', 'Streak',
-                          ),
-                          _buildDivider(),
-                          _buildQuickStat(
-                            '⚡', '${user.xp}', 'Total XP',
-                          ),
-                          _buildDivider(),
-                          _buildQuickStat(
-                            '❤️', '${user.hearts}/${user.maxHearts}', 'Hearts',
-                          ),
-                          _buildDivider(),
-                          _buildQuickStat(
-                            '🏆', 'Lv.${user.level}', 'Level',
-                          ),
-                        ],
-                      ),
-                    ],
                   ),
                 ),
               ),
 
-              // XP Progress
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 8,
-                  ),
-                  child: XpProgressBar(
-                    currentXp: user.xp,
-                    xpForNextLevel: 100,
-                    level: user.level,
-                  ),
-                ),
-              ),
-
-              // Hearts row
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppColors.backgroundCard,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: AppColors.heartRed.withValues(alpha: 0.1),
                       ),
@@ -249,116 +203,123 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
 
-              // Stats section
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                  child: const Text(
-                    'GitHub Activity',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-
-              // Stats grid
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: StatCard(
-                              label: 'Commits',
-                              value: '${user.totalCommits}',
-                              icon: Icons.code,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: StatCard(
-                              label: 'Pull Requests',
-                              value: '${user.totalPRs}',
-                              icon: Icons.merge_type,
-                              color: AppColors.xpBlue,
-                            ),
-                          ),
-                        ],
+                      Container(
+                        width: 4,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: StatCard(
-                              label: 'Reviews',
-                              value: '${user.totalReviews}',
-                              icon: Icons.rate_review,
-                              color: AppColors.purple,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: StatCard(
-                              label: 'Issues Closed',
-                              value: '${user.totalIssues}',
-                              icon: Icons.bug_report,
-                              color: AppColors.streakOrange,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Activity Snapshot',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
 
-              // Streak card
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 1.2,
+                    children: [
+                      StatCard(
+                        label: 'Commits',
+                        value: '${user.totalCommits}',
+                        icon: Icons.code,
+                        color: AppColors.primary,
+                      ),
+                      StatCard(
+                        label: 'PRs Opened',
+                        value: '${user.totalPRs}',
+                        icon: Icons.merge_type,
+                        color: AppColors.xpBlue,
+                      ),
+                      StatCard(
+                        label: 'Reviews',
+                        value: '${user.totalReviews}',
+                        icon: Icons.rate_review,
+                        color: AppColors.purple,
+                      ),
+                      StatCard(
+                        label: 'Issues Closed',
+                        value: '${user.totalIssues}',
+                        icon: Icons.bug_report,
+                        color: AppColors.streakOrange,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          AppColors.streakOrange.withValues(alpha: 0.1),
-                          AppColors.streakOrangeLight.withValues(alpha: 0.03),
+                          AppColors.streakOrange.withValues(alpha: 0.12),
+                          AppColors.streakOrangeLight.withValues(alpha: 0.04),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(
-                        color: AppColors.streakOrange.withValues(alpha: 0.2),
+                        color: AppColors.streakOrange.withValues(alpha: 0.18),
                       ),
                     ),
                     child: Row(
                       children: [
                         StreakFlameWidget(
                           streakCount: user.currentStreak,
-                          size: 56,
+                          size: 54,
                           showCount: false,
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              const Text(
+                                'Streak Momentum',
+                                style: TextStyle(
+                                  color: AppColors.textTertiary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
                               Text(
                                 '${user.currentStreak} Day Streak',
                                 style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
                                   color: AppColors.streakOrange,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               Text(
-                                'Longest: ${user.longestStreak} days',
+                                'Longest run: ${user.longestStreak} days',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textTertiary,
@@ -373,75 +334,229 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
 
-              // Contribution heatmap
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                  child: const Text(
-                    'Contributions',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: AppColors.backgroundCard,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: AppColors.backgroundCardLight,
+                      ),
                     ),
-                    child: ContributionHeatmap(
-                      contributions: demoContributions,
-                      weeks: 16,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Profile Details',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _DetailRow(
+                          label: 'GitHub',
+                          value: '@${user.githubUsername}',
+                        ),
+                        _DetailRow(
+                          label: 'Member since',
+                          value: _formatDate(user.createdAt),
+                        ),
+                        _DetailRow(
+                          label: 'Last active',
+                          value: user.lastActiveDate != null
+                              ? _formatDate(user.lastActiveDate!)
+                              : 'Unknown',
+                        ),
+                        _DetailRow(
+                          label: 'Streak freezes',
+                          value: '${user.streakFreezes}',
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
 
-              const SliverToBoxAdapter(child: SizedBox(height: 100)),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
+                  child: XpProgressBar(
+                    currentXp: user.xp,
+                    xpForNextLevel: 100,
+                    level: user.level,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildQuickStat(String emoji, String value, String label) {
-    return Column(
-      children: [
-        Text(emoji, style: const TextStyle(fontSize: 16)),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            color: AppColors.textTertiary,
-          ),
-        ),
-      ],
-    );
-  }
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.user});
 
-  Widget _buildDivider() {
+  final dynamic user;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasAvatar = user.avatarUrl.isNotEmpty;
+    final fallbackInitial = user.displayName.isNotEmpty
+        ? user.displayName[0].toUpperCase()
+        : user.githubUsername[0].toUpperCase();
+
     return Container(
-      width: 1,
-      height: 36,
-      color: AppColors.backgroundCardLight,
+      width: 76,
+      height: 76,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(colors: AppColors.primaryGradient),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            blurRadius: 20,
+            spreadRadius: 2,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(3),
+      child: ClipOval(
+        child: hasAvatar
+            ? Image.network(
+                user.avatarUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _avatarFallback(fallbackInitial),
+              )
+            : _avatarFallback(fallbackInitial),
+      ),
     );
   }
+
+  Widget _avatarFallback(String initial) {
+    return Container(
+      color: AppColors.backgroundCardLight,
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          fontSize: 30,
+          fontWeight: FontWeight.w900,
+          color: AppColors.textPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniMetric extends StatelessWidget {
+  const _MiniMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textTertiary,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.textTertiary,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatDate(DateTime date) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }
