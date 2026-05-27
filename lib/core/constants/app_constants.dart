@@ -12,7 +12,7 @@ class AppConstants {
   static const List<String> githubScopes = ['read:user', 'repo', 'read:org'];
 
   // Codelingo Backend Integration
-  static const String apiBaseUrl = 'http://10.6.223.78:8000/api/v1';
+  static const String apiBaseUrl = 'http://10.251.67.76:8000/api/v1';
 
   // Gamification Constants
   static const int maxHearts = 5;
