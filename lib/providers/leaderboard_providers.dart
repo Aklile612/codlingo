@@ -1,146 +1,116 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../data/services/backend_api_service.dart';
 import '../domain/entities/league_entry_entity.dart';
+import 'auth_providers.dart';
 
 // Leaderboard State
 class LeaderboardState {
   final List<LeagueEntryEntity> entries;
   final bool isLoading;
+  final String? errorMessage;
   final String selectedPeriod; // 'weekly' or 'monthly'
 
   const LeaderboardState({
     this.entries = const [],
     this.isLoading = false,
+    this.errorMessage,
     this.selectedPeriod = 'weekly',
   });
 
   LeaderboardState copyWith({
     List<LeagueEntryEntity>? entries,
     bool? isLoading,
+    String? errorMessage,
+    bool clearErrorMessage = false,
     String? selectedPeriod,
   }) {
     return LeaderboardState(
       entries: entries ?? this.entries,
       isLoading: isLoading ?? this.isLoading,
+      errorMessage:
+          clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
       selectedPeriod: selectedPeriod ?? this.selectedPeriod,
     );
   }
 }
 
 class LeaderboardNotifier extends StateNotifier<LeaderboardState> {
-  LeaderboardNotifier() : super(const LeaderboardState()) {
-    _loadDemoLeaderboard();
+  LeaderboardNotifier(this._backendApi, this._ref)
+      : super(const LeaderboardState()) {
+    refreshLeaderboard();
   }
 
-  void _loadDemoLeaderboard() {
-    final demoEntries = [
-      const LeagueEntryEntity(
-        userId: '1',
-        username: 'sarah_codes',
-        avatarUrl: '',
-        weeklyXp: 890,
-        rank: 1,
-        leagueTier: 'Gold',
-        currentStreak: 45,
-      ),
-      const LeagueEntryEntity(
-        userId: '2',
-        username: 'dev_master_42',
-        avatarUrl: '',
-        weeklyXp: 720,
-        rank: 2,
-        leagueTier: 'Gold',
-        currentStreak: 30,
-      ),
-      const LeagueEntryEntity(
-        userId: '3',
-        username: 'code_ninja',
-        avatarUrl: '',
-        weeklyXp: 650,
-        rank: 3,
-        leagueTier: 'Silver',
-        currentStreak: 22,
-      ),
-      const LeagueEntryEntity(
-        userId: 'demo_user',
-        username: 'codlingo_demo',
-        avatarUrl: '',
-        weeklyXp: 320,
-        rank: 4,
-        leagueTier: 'Silver',
-        currentStreak: 7,
-      ),
-      const LeagueEntryEntity(
-        userId: '5',
-        username: 'rust_lover',
-        avatarUrl: '',
-        weeklyXp: 280,
-        rank: 5,
-        leagueTier: 'Silver',
-        currentStreak: 12,
-      ),
-      const LeagueEntryEntity(
-        userId: '6',
-        username: 'flutter_fan',
-        avatarUrl: '',
-        weeklyXp: 210,
-        rank: 6,
-        leagueTier: 'Bronze',
-        currentStreak: 5,
-      ),
-      const LeagueEntryEntity(
-        userId: '7',
-        username: 'js_wizard',
-        avatarUrl: '',
-        weeklyXp: 180,
-        rank: 7,
-        leagueTier: 'Bronze',
-        currentStreak: 3,
-      ),
-      const LeagueEntryEntity(
-        userId: '8',
-        username: 'python_pro',
-        avatarUrl: '',
-        weeklyXp: 150,
-        rank: 8,
-        leagueTier: 'Bronze',
-        currentStreak: 8,
-      ),
-      const LeagueEntryEntity(
-        userId: '9',
-        username: 'go_getter',
-        avatarUrl: '',
-        weeklyXp: 120,
-        rank: 9,
-        leagueTier: 'Bronze',
-        currentStreak: 2,
-      ),
-      const LeagueEntryEntity(
-        userId: '10',
-        username: 'swift_coder',
-        avatarUrl: '',
-        weeklyXp: 90,
-        rank: 10,
-        leagueTier: 'Bronze',
-        currentStreak: 1,
-      ),
-    ];
-
-    state = state.copyWith(entries: demoEntries);
-  }
+  final BackendApiService _backendApi;
+  final Ref _ref;
 
   void switchPeriod(String period) {
     state = state.copyWith(selectedPeriod: period);
+    refreshLeaderboard();
   }
 
   Future<void> refreshLeaderboard() async {
-    state = state.copyWith(isLoading: true);
-    // In production, fetch from Firestore
-    await Future.delayed(const Duration(milliseconds: 500));
-    state = state.copyWith(isLoading: false);
+    state = state.copyWith(isLoading: true, clearErrorMessage: true);
+
+    try {
+      final rawEntries = await _backendApi.fetchLeaderboard(
+        period: state.selectedPeriod,
+      );
+
+      final entries = rawEntries
+          .map(LeagueEntryEntity.fromMap)
+          .where((entry) => entry.userId.isNotEmpty)
+          .toList();
+
+      final currentUser = _ref.read(currentUserProvider);
+      if (entries.isEmpty && currentUser != null) {
+        entries.add(
+          LeagueEntryEntity(
+            userId: currentUser.id,
+            username: currentUser.githubUsername,
+            avatarUrl: currentUser.avatarUrl,
+            weeklyXp: state.selectedPeriod == 'monthly'
+                ? currentUser.xp
+                : currentUser.weeklyXp,
+            rank: 1,
+            leagueTier: currentUser.leagueTier,
+            currentStreak: currentUser.currentStreak,
+          ),
+        );
+      }
+
+      final rankedEntries = entries
+          .asMap()
+          .entries
+          .map(
+            (entry) => LeagueEntryEntity(
+              userId: entry.value.userId,
+              username: entry.value.username,
+              avatarUrl: entry.value.avatarUrl,
+              weeklyXp: entry.value.weeklyXp,
+              rank: entry.key + 1,
+              leagueTier: entry.value.leagueTier,
+              currentStreak: entry.value.currentStreak,
+            ),
+          )
+          .toList();
+
+      state = state.copyWith(
+        entries: rankedEntries,
+        isLoading: false,
+        clearErrorMessage: true,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        entries: const [],
+        errorMessage: 'Failed to load leaderboard',
+      );
+    }
   }
 }
 
 final leaderboardProvider =
     StateNotifierProvider<LeaderboardNotifier, LeaderboardState>((ref) {
-  return LeaderboardNotifier();
+  final backendApi = ref.watch(backendApiServiceProvider);
+  return LeaderboardNotifier(backendApi, ref);
 });
