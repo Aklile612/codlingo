@@ -29,4 +29,3 @@ def downgrade() -> None:
     op.drop_column('users', 'fcm_device_token')
     # ### end Alembic commands ###
 # codelingo-44
-# codelingo-165
