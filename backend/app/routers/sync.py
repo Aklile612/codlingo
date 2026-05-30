@@ -91,4 +91,3 @@ async def register_device_token(
         status="ok",
         message="Device token registered",
     )
-# codelingo-176

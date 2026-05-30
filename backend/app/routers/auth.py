@@ -87,4 +87,3 @@ async def login_with_github(
         user=UserResponse.model_validate(user),
         message="Authentication successful",
     )
-# codelingo-12
