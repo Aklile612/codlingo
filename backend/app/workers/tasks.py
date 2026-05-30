@@ -207,4 +207,3 @@ def send_weekly_encouragement():
             return {"weekly_inspirations_sent": len(tokens)}
             
     return _run_async(_weekly_blast())
-# codelingo-60

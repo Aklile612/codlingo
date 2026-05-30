@@ -199,4 +199,3 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
   }
 }
-// codelingo-64
