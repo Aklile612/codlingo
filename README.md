@@ -2,7 +2,17 @@
 
 Codlingo turns your real GitHub work into a daily game. Commits, pull requests, reviews and fixed issues fill in quests, quests pay XP, and XP ranks you in a weekly league. Contribute every day to keep your streak going.
 
-It also hands you something to work on. Every day it picks open, unassigned issues from projects in the languages you write. You start one, open a PR whose description says `Fixes owner/repo#123`, and the "Fix an issue" quest fills in once GitHub links the PR.
+It also hands you something to work on: open issues in open source projects that use your languages, fit your experience, and merge pull requests from outside contributors. You start one, open a PR whose description says `Fixes owner/repo#123`, and the "Fix an issue" quest fills in once GitHub links the PR.
+
+From then on the app follows that PR on GitHub. The issue card shows whether the PR is a draft, waiting for review, has changes requested, is approved or merged. It also says when someone else closes the issue or gets assigned to it. When a maintainer merges your fix, the weekly "Get a fix merged" quest pays 200 XP. The app reads the issue's timeline (cross-references and linked PRs) with your token; the rules are in `lib/domain/entities/issue_track.dart`.
+
+## How projects and issues are picked
+
+Your level comes from the pull requests you've had merged in projects you don't own. With none you are new and see projects with 20 to 3,000 stars. One to nine merged PRs makes you growing (up to 12,000 stars), and ten or more makes you experienced (50 to 30,000). Compilers, language runtimes, kernels and frameworks with a formal design process, such as golang/go and microsoft/TypeScript, are left out at every level, and so are projects whose review happens off GitHub (Go, LLVM, Chromium, Linux).
+
+The backend searches for repos in your top three languages that were pushed in the last four months and have open "help wanted" issues. Repos you starred or contributed to are added to that list. A repo stays only if it has an OSI-approved license and issues turned on, and isn't archived, a fork, a mirror, a template or an awesome list. Then the backend reads its recent pull requests: maintainers must have merged work from outside contributors in the last four months. A repo that closed three or more outside PRs in that time without merging any is dropped.
+
+From each repo it takes up to three open issues, mixing bugs, features, docs and tests. An issue is skipped if it's assigned, if an open PR already mentions it, if its labels say it's waiting on triage, a question or a decision, or if nobody has touched it for a year. "good first issue" and "help wanted" labels raise an issue's score. The rules and the lists of excluded projects are in `backend/app/services/recommendation_service.py`.
 
 ## How progress is measured
 
@@ -14,6 +24,7 @@ Nothing is self-reported. The backend reads GitHub for each user:
 | Open a pull request | Search for PRs you authored (`type:pr author:<you>`) |
 | Review a pull request | `PullRequestReviewEvent` in your events feed |
 | Fix an issue | PRs with a linked issue (`linked:issue`), plus issues you closed |
+| Get a fix merged | Merged PRs with a linked issue in repos you don't own (`is:merged linked:issue -user:<you>`) |
 | Ship on 5 days | Your contribution calendar |
 
 Days and weeks follow the phone's time zone (the app sends its UTC offset). XP is paid when you tap Collect. Each quest can be claimed once per day or week; the database enforces that with a unique constraint, so a double tap or a retry can't pay twice. The quest list, XP and targets live in `backend/app/services/quest_catalog.py`.
@@ -24,7 +35,9 @@ Streaks and levels are worked out from the contribution calendar, so they always
 
 Reminders are scheduled on the phone itself, so they need no Firebase project and keep working when the backend is down. After the first sign-in the app asks for notification permission (Android 13 and later). By default a reminder goes off at 8:00 PM local time on days you haven't contributed yet. Settings has the on/off switch, the time, and a button that sends a test reminder straight away.
 
-The app plans 14 days ahead and rebuilds the plan whenever it learns something new: when it opens, after a sync, when you start an issue. Once it sees a contribution for today, tonight's reminder is cancelled. If you have started an issue, you also get a reminder at noon the next day with the `Fixes` line for your pull request. Scheduled reminders survive a reboot. The rules are in `lib/domain/services/reminder_planner.dart`, with unit tests.
+The app plans 14 days ahead and rebuilds the plan whenever it learns something new: when it opens, after a sync, when you start an issue. Once it sees a contribution for today, tonight's reminder is cancelled. If you have started an issue and have no PR for it yet, you also get a reminder at noon the next day with the `Fixes` line. After the PR is open, that reminder only comes back while the PR is a draft or a reviewer has asked for changes. Scheduled reminders survive a reboot.
+
+On Android 12 and later the system can deliver a reminder up to an hour late unless the app may use exact alarms. That's allowed by default before Android 14; on 14 and later, Settings shows an "Arrive on time" row that opens Android's "Alarms & reminders" page. The rules are in `lib/domain/services/reminder_planner.dart`, with unit tests.
 
 ## Layout
 

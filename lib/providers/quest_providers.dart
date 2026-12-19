@@ -97,6 +97,9 @@ class QuestNotifier extends StateNotifier<QuestsState> {
 
   BackendApiService get _backend => _ref.read(backendApiServiceProvider);
 
+  /// Whether the quest with [id] is finished and not yet collected.
+  bool isClaimable(String id) => state.all.any((q) => q.id == id && q.isClaimable);
+
   /// Re-reads progress. The server measures it from GitHub; if the server is
   /// unreachable the app counts what it can from the events feed itself.
   Future<void> refresh() async {
@@ -112,6 +115,8 @@ class QuestNotifier extends StateNotifier<QuestsState> {
     state = state.copyWith(isLoading: true, clearNotice: true);
     try {
       final board = await _backend.fetchQuestBoard();
+      // Signed out (or in as someone else) while the board was loading.
+      if (_ref.read(authProvider).accessToken != auth.accessToken) return;
       _applyBoard(board);
     } catch (error) {
       debugPrint('Quest board unavailable: $error');
@@ -148,7 +153,10 @@ class QuestNotifier extends StateNotifier<QuestsState> {
 
   Future<void> _refreshLocally(String reason) async {
     final user = _ref.read(currentUserProvider);
-    if (user == null) return;
+    if (user == null) {
+      state = state.copyWith(isLoading: false);
+      return;
+    }
 
     try {
       final now = DateTime.now();
@@ -175,6 +183,9 @@ class QuestNotifier extends StateNotifier<QuestsState> {
             return activity.reviews;
           case QuestType.issueFix:
             return activity.issuesClosed;
+          case QuestType.mergedFix:
+            // The events feed can't tell which merged PRs fixed an issue.
+            return 0;
           case QuestType.activeDays:
             return activeDays;
         }
@@ -274,6 +285,7 @@ class QuestNotifier extends StateNotifier<QuestsState> {
       'weekly_active_days': 4,
       'weekly_prs': 2,
       'weekly_issues': 1,
+      'weekly_merged_fix': 0,
     };
     QuestEntity seed(QuestEntity quest) => quest.copyWith(
       currentCount: progress[quest.id] ?? 0,

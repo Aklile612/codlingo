@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_constants.dart';
 import '../data/services/backend_api_service.dart';
 import '../domain/entities/issue_pick.dart';
+import '../domain/entities/issue_track.dart';
 import 'auth_providers.dart';
 
 class IssuePicksState {
@@ -95,12 +96,15 @@ class IssuePicksNotifier extends StateNotifier<IssuePicksState> {
       final response = await _ref
           .read(backendApiServiceProvider)
           .fetchRecommendations(forceRefresh: forceRefresh);
+      // Signed out or switched accounts while this was loading.
+      if (!mounted || _ref.read(authProvider).accessToken != auth.accessToken) return;
       final picks = IssuePick.fromRecommendations(
         response['recommendations'] as List<dynamic>? ?? const [],
       );
       state = state.copyWith(picks: picks, isLoading: false, loaded: true, clearError: true);
     } catch (error) {
       debugPrint('Recommendations unavailable: $error');
+      if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
         loaded: true,
@@ -177,4 +181,25 @@ class IssuePicksNotifier extends StateNotifier<IssuePicksState> {
 
 final issuePicksProvider = StateNotifierProvider<IssuePicksNotifier, IssuePicksState>((ref) {
   return IssuePicksNotifier(ref);
+});
+
+/// Where the fix for the started issue stands on GitHub: no pull request yet,
+/// in review, changes requested, merged, or closed by someone else.
+///
+/// Null when no issue is started. The app re-reads it when it comes back to
+/// the foreground and on pull-to-refresh.
+final issueTrackProvider = FutureProvider<IssueTrack?>((ref) async {
+  // Keyed on the URL: the started pick is re-read from storage on every load,
+  // which would otherwise refetch for the same issue.
+  final startedUrl = ref.watch(issuePicksProvider.select((s) => s.started?.url));
+  final username = ref.watch(currentUserProvider.select((u) => u?.githubUsername ?? ''));
+  final isDemo = ref.watch(authProvider.select((a) => a.isDemo));
+  final started = ref.read(issuePicksProvider).started;
+  if (startedUrl == null || started == null || username.isEmpty || isDemo) return null;
+
+  final issue = await ref
+      .read(githubApiServiceProvider)
+      .fetchIssueTrack(started.repoFullName, started.number);
+  if (issue == null) return null;
+  return IssueTrack.fromGraphQL(issueUrl: started.url, issue: issue, username: username);
 });

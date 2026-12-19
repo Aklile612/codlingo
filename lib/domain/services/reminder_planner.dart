@@ -1,3 +1,5 @@
+import '../entities/issue_track.dart';
+
 /// One local notification to schedule.
 class PlannedReminder {
   const PlannedReminder({
@@ -59,6 +61,8 @@ class ReminderPlanner {
     required bool shippedToday,
     String? startedIssue,
     DateTime? startedAt,
+    FixStage issueStage = FixStage.working,
+    int? pullRequestNumber,
   }) {
     final reminders = <PlannedReminder>[];
 
@@ -107,7 +111,9 @@ class ReminderPlanner {
       }
     }
 
-    if (startedIssue != null) {
+    final nudge =
+        startedIssue == null ? null : _issueNudge(startedIssue, issueStage, pullRequestNumber);
+    if (nudge != null) {
       final since = startedAt ?? now;
       var at = DateTime(since.year, since.month, since.day + 1, 12);
       if (!at.isAfter(now.add(const Duration(minutes: 30)))) {
@@ -117,13 +123,42 @@ class ReminderPlanner {
         PlannedReminder(
           id: issueNudgeId,
           at: at,
-          title: 'Still working on $startedIssue?',
-          body: 'Open a pull request with "Fixes $startedIssue" in the description to finish it.',
+          title: nudge.title,
+          body: nudge.body,
           route: '/home',
         ),
       );
     }
 
     return reminders;
+  }
+
+  /// What to say about the started issue, or null when the next move is
+  /// someone else's (a review, a merge) or the issue is done.
+  static ({String title, String body})? _issueNudge(String issue, FixStage stage, int? pr) {
+    final number = pr == null ? 'your pull request' : 'pull request #$pr';
+    switch (stage) {
+      case FixStage.working:
+        return (
+          title: 'Still working on $issue?',
+          body: 'Open a pull request with "Fixes $issue" in the description to finish it.',
+        );
+      case FixStage.draft:
+        return (
+          title: 'Your fix for $issue is still a draft',
+          body: 'Mark $number ready for review when the fix is done.',
+        );
+      case FixStage.changesRequested:
+        return (
+          title: 'A reviewer asked for changes',
+          body: 'Update $number for $issue to keep it moving.',
+        );
+      case FixStage.inReview:
+      case FixStage.approved:
+      case FixStage.merged:
+      case FixStage.prClosed:
+      case FixStage.closedByOthers:
+        return null;
+    }
   }
 }

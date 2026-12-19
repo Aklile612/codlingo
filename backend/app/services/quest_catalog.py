@@ -15,7 +15,7 @@ class QuestDefinition:
     key: str
     period: str  # "daily" | "weekly"
     activity: str  # see activity_service.ACTIVITY_TYPES
-    kind: str  # the app's QuestType: commit, pullRequest, codeReview, issueFix, activeDays
+    kind: str  # the app's QuestType: commit, pullRequest, codeReview, issueFix, mergedFix, activeDays
     title: str
     description: str
     xp: int
@@ -99,6 +99,17 @@ QUESTS: tuple[QuestDefinition, ...] = (
         description="Two issue fixes before the week resets on Monday.",
         xp=150,
         target=2,
+        difficulty="hard",
+    ),
+    QuestDefinition(
+        key="weekly_merged_fix",
+        period="weekly",
+        activity="merged_fixes",
+        kind="mergedFix",
+        title="Get a fix merged",
+        description="Your fix for an issue in someone else's project gets merged.",
+        xp=200,
+        target=1,
         difficulty="hard",
     ),
 )

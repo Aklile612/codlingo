@@ -90,6 +90,57 @@ class GitHubApiService {
     return Map<String, dynamic>.from(collection);
   }
 
+  /// The issue's state, assignees and the pull requests that mention or link
+  /// it, for following a fix from pull request to merge. Null if the repo or
+  /// issue no longer exists.
+  Future<Map<String, dynamic>?> fetchIssueTrack(String repoFullName, int number) async {
+    const query = r'''
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        issue(number: $number) {
+          state
+          assignees(first: 5) { nodes { login } }
+          timelineItems(last: 50, itemTypes: [CROSS_REFERENCED_EVENT, CONNECTED_EVENT]) {
+            nodes {
+              __typename
+              ... on CrossReferencedEvent { source { __typename ...pr } }
+              ... on ConnectedEvent { subject { __typename ...pr } }
+            }
+          }
+        }
+      }
+    }
+    fragment pr on PullRequest {
+      number
+      url
+      state
+      merged
+      isDraft
+      reviewDecision
+      author { login }
+    }
+    ''';
+
+    final slash = repoFullName.indexOf('/');
+    if (slash <= 0) return null;
+    final response = await _dio.post<Map<String, dynamic>>(
+      AppConstants.githubGraphqlUrl,
+      data: {
+        'query': query,
+        'variables': {
+          'owner': repoFullName.substring(0, slash),
+          'name': repoFullName.substring(slash + 1),
+          'number': number,
+        },
+      },
+    );
+
+    final data = response.data?['data'];
+    final repository = data is Map ? data['repository'] : null;
+    final issue = repository is Map ? repository['issue'] : null;
+    return issue is Map ? Map<String, dynamic>.from(issue) : null;
+  }
+
   /// Contributions per day, keyed `YYYY-MM-DD`.
   Map<String, int> extractContributionCounts(Map<String, dynamic> contributions) {
     final counts = <String, int>{};

@@ -62,20 +62,21 @@ def test_claims_pay_once_per_period(tmp_path):
         "daily_pr": 30,
         "daily_issue": 40,
         "weekly_issues": 150,
+        "weekly_merged_fix": 200,
     }
     unfinished = {r.key for r in first.results if r.status == "not_done"}
     assert unfinished == {"weekly_active_days", "weekly_prs"}
-    assert first.xp_earned == 250
-    assert first.total_xp == 250
-    assert first.level == 3
+    assert first.xp_earned == 450
+    assert first.total_xp == 450
+    assert first.level == 5
     assert first.leveled_up
 
     assert second.xp_earned == 0
-    assert second.total_xp == 250
+    assert second.total_xp == 450
     assert {r.status for r in second.results} == {"already_claimed", "not_done"}
 
     claimed_on_board = {q.key for q in board.quests if q.claimed}
     assert claimed_on_board == set(paid)
-    assert board.total_xp == 250
+    assert board.total_xp == 450
     assert board.current_streak == 2  # 18th and 19th; the 17th was empty
-    assert lifetime == 250
+    assert lifetime == 450

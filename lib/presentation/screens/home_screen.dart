@@ -21,6 +21,7 @@ class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   static Future<void> refreshAll(WidgetRef ref) async {
+    ref.invalidate(issueTrackProvider);
     await Future.wait([
       ref.read(authProvider.notifier).refreshProfile(),
       ref.read(questsProvider.notifier).refresh(),
@@ -220,12 +221,7 @@ class _IssueSection extends ConsumerWidget {
 
     final Widget body;
     if (started != null) {
-      body = StartedIssueCard(
-        pick: started,
-        startedAt: picks.startedAt,
-        onOpenedPr: () => finishIssue(ref),
-        onDrop: () => confirmDropIssue(context, ref),
-      );
+      body = StartedIssueCard(pick: started, startedAt: picks.startedAt);
     } else if (next != null) {
       body = IssuePickCard(
         pick: next,

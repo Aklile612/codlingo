@@ -6,7 +6,8 @@ Quests are verified against this, so it reads from several GitHub sources:
 - The events feed catches pushes, reviews and issue closes, but it can lag by
   minutes to hours and its payloads were trimmed in 2025.
 - The search API is precise for pull requests, including PRs that link an
-  issue ("Fixes #123"), which is how a contributor fixes someone else's issue.
+  issue ("Fixes #123"), which is how a contributor fixes someone else's issue,
+  and those PRs once they are merged.
 - The contribution calendar gives the per-day totals that streaks run on.
 
 A source that fails is logged and treated as empty, except a 401: that means
@@ -31,7 +32,7 @@ T = TypeVar("T")
 MIN_OFFSET_MINUTES = -12 * 60
 MAX_OFFSET_MINUTES = 14 * 60
 
-ACTIVITY_TYPES = ("commits", "prs", "reviews", "issues_fixed", "active_days")
+ACTIVITY_TYPES = ("commits", "prs", "reviews", "issues_fixed", "merged_fixes", "active_days")
 
 
 def parse_timestamp(value: str | None) -> datetime | None:
@@ -168,6 +169,8 @@ class ActivitySnapshot:
     reviews: list[datetime] = field(default_factory=list)
     linked_prs: list[datetime] = field(default_factory=list)
     issues_closed: list[datetime] = field(default_factory=list)
+    # Merge times of the user's PRs that fix an issue in someone else's repo.
+    merged_fixes: list[datetime] = field(default_factory=list)
     day_counts: dict[str, int] = field(default_factory=dict)
 
     def count(self, activity: str, since: datetime) -> int:
@@ -183,6 +186,8 @@ class ActivitySnapshot:
             return within(self.reviews)
         if activity == "issues_fixed":
             return within(self.linked_prs) + within(self.issues_closed)
+        if activity == "merged_fixes":
+            return within(self.merged_fixes)
         if activity == "active_days":
             first_day = self.window._local_date(since)
             last_day = self.window.local_today
@@ -259,6 +264,21 @@ class ActivityService:
             ),
         )
         snap.linked_prs = [m for m in (parse_timestamp(i.get("created_at")) for i in linked or []) if m]
+
+        # A fix counts once a maintainer merges it. "-user:" leaves out the
+        # user's own repos, where merging your own PR would be too easy.
+        merged = await self._safe(
+            "merged fix search",
+            self.github.search_issues_raw(
+                token,
+                f"type:pr author:{username} is:merged linked:issue -user:{username} "
+                f"merged:>={since_q}",
+            ),
+        )
+        for item in merged or []:
+            moment = parse_timestamp((item.get("pull_request") or {}).get("merged_at"))
+            if moment and moment >= since:
+                snap.merged_fixes.append(moment)
 
         commits = await self._safe(
             "commit search",

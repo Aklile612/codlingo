@@ -70,18 +70,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _syncNow() async {
     setState(() => _syncing = true);
+    // Read these before awaiting: the user can leave Settings mid-sync.
+    final backend = ref.read(backendApiServiceProvider);
+    final auth = ref.read(authProvider.notifier);
+    final quests = ref.read(questsProvider.notifier);
+    final issues = ref.read(issuePicksProvider.notifier);
+    ref.invalidate(issueTrackProvider);
     var message = 'Up to date with GitHub.';
     try {
       // Ask the server to re-read GitHub, then pull the results.
-      await ref.read(backendApiServiceProvider).syncProfile();
+      await backend.syncProfile();
     } catch (error) {
       message = BackendApiService.describeError(error);
     }
-    await Future.wait([
-      ref.read(authProvider.notifier).refreshProfile(),
-      ref.read(questsProvider.notifier).refresh(),
-      ref.read(issuePicksProvider.notifier).load(forceRefresh: true),
-    ]);
+    await Future.wait([auth.refreshProfile(), quests.refresh(), issues.load(forceRefresh: true)]);
     if (!mounted) return;
     setState(() => _syncing = false);
     AppGlobals.showMessage(message);

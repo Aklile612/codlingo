@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/entities/issue_track.dart';
 import '../domain/entities/quest_entity.dart';
 import '../domain/services/gamification_service.dart';
 import '../domain/services/reminder_planner.dart';
@@ -53,6 +54,8 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
   final status = ref.watch(streakStatusProvider);
   final started = ref.watch(issuePicksProvider.select((s) => s.started));
   final startedAt = ref.watch(issuePicksProvider.select((s) => s.startedAt));
+  final fetched = ref.watch(issueTrackProvider).valueOrNull;
+  final track = fetched != null && fetched.issueUrl == started?.url ? fetched : null;
 
   return ReminderPlanner.plan(
     now: DateTime.now(),
@@ -62,5 +65,7 @@ final reminderPlanProvider = Provider<List<PlannedReminder>?>((ref) {
     shippedToday: status?.activeToday ?? false,
     startedIssue: started == null ? null : '${started.repoFullName}#${started.number}',
     startedAt: startedAt,
+    issueStage: track?.stage ?? FixStage.working,
+    pullRequestNumber: track?.pullRequest?.number,
   );
 });

@@ -429,12 +429,13 @@ class GitHubService:
         labels: str = "good first issue,help wanted",
         state: str = "open",
         per_page: int = 30,
+        sort: str = "created",
     ) -> list[dict[str, Any]]:
         """Fetch open issues for a specific repo, filtered by labels.
 
         Note: GitHub ANDs comma-separated labels, so "a,b" means issues with both.
         """
-        cache_key = self.cache.key_repo_issues(repo_full_name, labels)
+        cache_key = self.cache.key_repo_issues(repo_full_name, f"{labels}:{sort}:{per_page}")
         cached = await self.cache.get(cache_key)
         if cached:
             return cached
@@ -442,7 +443,7 @@ class GitHubService:
         params: dict[str, Any] = {
             "state": state,
             "per_page": per_page,
-            "sort": "created",
+            "sort": sort,
             "direction": "desc",
         }
         if labels:
@@ -460,6 +461,52 @@ class GitHubService:
 
         await self.cache.set(cache_key, issues, ttl=CacheService.TTL_SHORT)
         return issues
+
+    async def fetch_repo_pulls(
+        self, token: str, repo_full_name: str, per_page: int = 60
+    ) -> list[dict[str, Any]]:
+        """Recently updated pull requests, open and closed.
+
+        The open ones show which issues already have a fix in progress; the
+        closed ones show whether maintainers merge work from outside the team.
+        """
+        cache_key = self.cache.key_repo_pulls(repo_full_name)
+        cached = await self.cache.get(cache_key)
+        if cached:
+            return cached
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(
+                f"{GITHUB_API_BASE}/repos/{repo_full_name}/pulls",
+                headers=self._headers(token),
+                params={"state": "all", "sort": "updated", "direction": "desc", "per_page": per_page},
+            )
+            resp.raise_for_status()
+            self._update_rate_limit(resp.headers)
+            pulls = resp.json()
+
+        await self.cache.set(cache_key, pulls, ttl=CacheService.TTL_MEDIUM)
+        return pulls
+
+    async def count_search_issues(self, token: str, query: str) -> int:
+        """How many issues or pull requests match a search, from one result page."""
+        cache_key = self.cache.key_search_count(query)
+        cached = await self.cache.get(cache_key)
+        if cached is not None:
+            return int(cached)
+
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(
+                f"{GITHUB_API_BASE}/search/issues",
+                headers=self._headers(token),
+                params={"q": query, "per_page": 1},
+            )
+            resp.raise_for_status()
+            self._update_rate_limit(resp.headers)
+            total = int(resp.json().get("total_count", 0))
+
+        await self.cache.set(cache_key, total, ttl=CacheService.TTL_DAY)
+        return total
 
     # ── Repo Languages ──────────────────────────────────────
 

@@ -1,4 +1,6 @@
-/// An open issue the recommendation engine picked for this user.
+/// An open issue the recommendation engine picked for this user: a bug,
+/// feature, docs or test task in an open source project that merges outside
+/// pull requests.
 class IssuePick {
   final String repoFullName;
   final String repoUrl;
@@ -15,6 +17,12 @@ class IssuePick {
   final String matchReason;
   final String suggestedAction;
 
+  /// bug, feature, docs, tests, cleanup or task.
+  final String kind;
+
+  /// Why this issue in particular, such as 'Maintainers labeled it "help wanted".'
+  final String why;
+
   const IssuePick({
     required this.repoFullName,
     required this.repoUrl,
@@ -30,6 +38,8 @@ class IssuePick {
     this.comments = 0,
     this.matchReason = '',
     this.suggestedAction = 'Fix this issue',
+    this.kind = 'task',
+    this.why = '',
   });
 
   String get id => url;
@@ -38,8 +48,6 @@ class IssuePick {
     final slash = repoFullName.indexOf('/');
     return slash > 0 ? repoFullName.substring(0, slash) : repoFullName;
   }
-
-  String get ownerAvatarUrl => 'https://github.com/$owner.png?size=96';
 
   /// The line that links a PR to this issue, which is also what the
   /// "Fix an issue" quest looks for.
@@ -60,6 +68,8 @@ class IssuePick {
     'comment_count': comments,
     'match_reason': matchReason,
     'suggested_action': suggestedAction,
+    'kind': kind,
+    'why': why,
   };
 
   factory IssuePick.fromJson(Map<String, dynamic> json) {
@@ -81,6 +91,8 @@ class IssuePick {
       comments: asInt(json['comment_count']),
       matchReason: (json['match_reason'] ?? '').toString(),
       suggestedAction: (json['suggested_action'] ?? 'Fix this issue').toString(),
+      kind: (json['kind'] ?? 'task').toString(),
+      why: (json['why'] ?? '').toString(),
     );
   }
 

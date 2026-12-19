@@ -133,6 +133,14 @@ class CacheService:
         return f"gh:repo:{repo_full_name}"
 
     @staticmethod
+    def key_repo_pulls(repo_full_name: str) -> str:
+        return f"gh:repo:pulls:{repo_full_name}"
+
+    @staticmethod
+    def key_search_count(query: str) -> str:
+        return f"gh:search:count:{query}"
+
+    @staticmethod
     def key_recommendations(user_id: str) -> str:
         return f"codlingo:recommendations:{user_id}"
 
