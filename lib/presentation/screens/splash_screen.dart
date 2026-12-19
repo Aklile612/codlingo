@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
-import 'dart:async';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../providers/auth_providers.dart';
+import '../widgets/brand_mark.dart';
+import '../widgets/chunky_button.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -12,188 +17,81 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen>
-    with TickerProviderStateMixin {
-  late AnimationController _logoController;
-  late AnimationController _fadeController;
-  late Animation<double> _logoScale;
-  late Animation<double> _logoOpacity;
-  late Animation<double> _textOpacity;
-  late Animation<Offset> _textSlide;
-
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-
-    _logoController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-
-    _fadeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-
-    _logoScale = Tween<double>(begin: 0.5, end: 1.0).animate(
-      CurvedAnimation(parent: _logoController, curve: Curves.elasticOut),
-    );
-
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _logoController,
-        curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
-      ),
-    );
-
-    _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
-    );
-
-    _textSlide = Tween<Offset>(
-      begin: const Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeOutCubic,
-    ));
-
-    _startAnimations();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
-  Future<void> _startAnimations() async {
-    await Future.delayed(const Duration(milliseconds: 200));
-    _logoController.forward();
-    await Future.delayed(const Duration(milliseconds: 600));
-    _fadeController.forward();
+  Future<void> _start() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seenOnboarding = prefs.getBool(AppConstants.keySeenOnboarding) ?? false;
 
-    // Check for cached auth token while animations play
-    await ref.read(authProvider.notifier).checkAuthStatus();
-    
-    // Wait for animation to finish
-    await Future.delayed(const Duration(milliseconds: 1200));
+    await Future.wait([
+      ref.read(authProvider.notifier).checkAuthStatus(),
+      // Long enough to read the mark, short enough not to annoy.
+      Future<void>.delayed(const Duration(milliseconds: 600)),
+    ]);
+    if (!mounted) return;
 
-    if (mounted) {
-      final authState = ref.read(authProvider);
-      if (authState.status == AuthStatus.authenticated) {
-        // User has a cached token — skip login, go straight to home
+    final auth = ref.read(authProvider);
+    switch (auth.status) {
+      case AuthStatus.authenticated:
         context.go('/home');
-      } else {
-        // No cached token — show onboarding/login
-        context.go('/onboarding');
-      }
+      case AuthStatus.loading:
+      case AuthStatus.waitingForGitHub:
+        // Opened from the GitHub redirect: the login screen shows progress.
+        context.go('/login');
+      case AuthStatus.error:
+        // With a saved token but no connection, stay here and offer a retry.
+        if (auth.accessToken == null) context.go('/login');
+      case AuthStatus.initial:
+      case AuthStatus.unauthenticated:
+        context.go(seenOnboarding ? '/login' : '/onboarding');
     }
   }
 
   @override
-  void dispose() {
-    _logoController.dispose();
-    _fadeController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider);
+    final stuck = auth.status == AuthStatus.error && auth.accessToken != null;
+
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: AppColors.backgroundGradient,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            children: [
+              const Spacer(),
+              const BrandMark(size: 88),
+              const SizedBox(height: 18),
+              const Wordmark(fontSize: 34),
+              const Spacer(),
+              if (stuck) ...[
+                Text(
+                  auth.errorMessage ?? "Couldn't load your profile.",
+                  style: AppText.body,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ChunkyButton(label: 'Try again', onPressed: _start),
+                TextButton(
+                  onPressed: () async {
+                    await ref.read(authProvider.notifier).logout();
+                    if (context.mounted) context.go('/login');
+                  },
+                  child: const Text('Sign in again'),
+                ),
+              ] else
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.6, color: AppColors.flame),
+                ),
+              const SizedBox(height: 24),
+            ],
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo
-            AnimatedBuilder(
-              animation: _logoController,
-              builder: (context, child) {
-                return Opacity(
-                  opacity: _logoOpacity.value,
-                  child: Transform.scale(
-                    scale: _logoScale.value,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: AppColors.primaryGradient,
-                        ),
-                        borderRadius: BorderRadius.circular(32),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.4),
-                            blurRadius: 30,
-                            spreadRadius: 5,
-                          ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Text(
-                          '</>',
-                          style: TextStyle(
-                            fontSize: 48,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 32),
-            // App name
-            SlideTransition(
-              position: _textSlide,
-              child: FadeTransition(
-                opacity: _textOpacity,
-                child: Column(
-                  children: [
-                    const Text(
-                      'Codlingo',
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -1,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Build the habit of shipping code',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 60),
-            // Loading dots
-            FadeTransition(
-              opacity: _textOpacity,
-              child: const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  valueColor:
-                      AlwaysStoppedAnimation<Color>(AppColors.primary),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
