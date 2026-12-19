@@ -1,52 +1,52 @@
 class AppConstants {
   AppConstants._();
 
-  // GitHub OAuth
-  static const String githubClientId = 'Ov23li73kAVDrY1srV1x';
-  static const String githubClientSecret = '745fa5db2e1054d8758f025fd5efb949e8392b30';
+  // ── GitHub OAuth ──────────────────────────────────────────
+  // The client ID is public by design. The client secret is not, so it lives
+  // only in backend/.env and the code-for-token exchange happens there.
+  static const String githubClientId = String.fromEnvironment(
+    'GITHUB_CLIENT_ID',
+    defaultValue: 'Ov23li73kAVDrY1srV1x',
+  );
   static const String githubRedirectUri = 'codlingo://callback';
-  static const String githubAuthUrl = 'https://github.com/login/oauth/authorize';
-  static const String githubTokenUrl = 'https://github.com/login/oauth/access_token';
   static const String githubApiBaseUrl = 'https://api.github.com';
   static const String githubGraphqlUrl = 'https://api.github.com/graphql';
-  static const List<String> githubScopes = ['read:user', 'repo', 'read:org'];
+  static const List<String> githubScopes = ['read:user', 'repo'];
 
-  // Codelingo Backend Integration
-  static const String apiBaseUrl = 'http://10.251.67.76:8000/api/v1';
+  // ── Backend ───────────────────────────────────────────────
+  // Point at your machine with:
+  //   flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8000/api/v1
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.251.67.76:8000/api/v1',
+  );
 
-  // Gamification Constants
+  // ── Gamification ──────────────────────────────────────────
+  // XP and quest targets are decided by the backend (quest_catalog.py); the
+  // app's local catalog mirrors it for offline display only.
   static const int maxHearts = 5;
-  static const int heartRegenMinutes = 300; 
   static const int xpPerLevel = 100;
-  static const int streakFreezeMax = 3;
 
-  // XP Rewards
-  static const int xpCommit = 10;
-  static const int xpPullRequest = 25;
-  static const int xpCodeReview = 20;
-  static const int xpIssueClosed = 15;
-  static const int xpStreakBonus = 5; 
-  static const int xpStreakBonusCap = 50;
-
-  
-  static const String questCommit = 'commit';
-  static const String questPullRequest = 'pull_request';
-  static const String questCodeReview = 'code_review';
-  static const String questIssueFix = 'issue_fix';
-
-  // League Tiers
   static const String leagueBronze = 'Bronze';
   static const String leagueSilver = 'Silver';
   static const String leagueGold = 'Gold';
   static const String leagueDiamond = 'Diamond';
 
-  // Cache Durations
-  static const int githubSyncIntervalMinutes = 30;
-  static const int leaderboardRefreshMinutes = 15;
+  // League thresholds in total XP, matching backend/app/routers/leaderboard.py.
+  static const int silverXp = 500;
+  static const int goldXp = 2000;
+  static const int diamondXp = 5000;
 
-  // Animation Durations
-  static const int animationFast = 200;
-  static const int animationNormal = 350;
-  static const int animationSlow = 600;
-  static const int animationVerySlow = 1000;
+  // The backend sends the evening reminder at this UTC hour (celery_app.py).
+  static const int reminderHourUtc = 20;
+
+  // ── Local storage keys ────────────────────────────────────
+  static const String keyGithubToken = 'github_token';
+  static const String keyOAuthState = 'oauth_state';
+  static const String keyCachedUser = 'cached_user';
+  static const String keyTrackingStart = 'tracking_start';
+  static const String keyNotificationsEnabled = 'notifications_enabled';
+  static const String keySeenOnboarding = 'seen_onboarding';
+  static const String keySkippedIssues = 'skipped_issues';
+  static const String keyStartedIssue = 'started_issue';
 }
