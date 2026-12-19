@@ -91,3 +91,18 @@ async def register_device_token(
         status="ok",
         message="Device token registered",
     )
+
+
+@router.delete("/device-token", response_model=DeviceTokenResponse)
+async def unregister_device_token(
+    current_user: CurrentUser,
+    db: DbSession,
+) -> DeviceTokenResponse:
+    """Forget the device token, which turns off push notifications for this user."""
+    current_user.fcm_device_token = None
+    await db.commit()
+
+    return DeviceTokenResponse(
+        status="ok",
+        message="Push notifications turned off",
+    )
