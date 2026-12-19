@@ -1,68 +1,67 @@
-import 'dart:ui';
+import 'package:flutter/painting.dart';
 
+/// Codlingo's palette.
+///
+/// The base is a deep ink-navy, the color of an editor at night. Every accent
+/// means exactly one thing, so a color on screen tells you what it is about:
+/// orange is your streak, gold is XP (and the main action), coral is hearts,
+/// and each quest kind borrows the color GitHub uses for it.
 class AppColors {
   AppColors._();
 
-  // Primary Brand Colors (Neon Cyberpunk)
-  static const Color primary = Color(0xFF00FF9F);       // Electric Neon Green
-  static const Color primaryDark = Color(0xFF00B36F);
-  static const Color primaryLight = Color(0xFF4DFFB9);
+  // Surfaces
+  static const Color ink = Color(0xFF131A2E);
+  static const Color surface = Color(0xFF1B2440);
+  static const Color surfaceRaised = Color(0xFF243052);
+  static const Color line = Color(0xFF2D3A61);
 
-  // Accent Colors
-  static const Color xpBlue = primary;
-  static const Color xpBlueDark = primaryDark;
-  static const Color streakOrange = primary;
-  static const Color streakOrangeLight = primaryLight;
-  static const Color heartRed = primary;
-  static const Color heartRedDark = primaryDark;
-  static const Color gold = primary;
-  static const Color purple = primary;
+  // Text
+  static const Color textPrimary = Color(0xFFF4F1E8);
+  static const Color textSecondary = Color(0xFFA9B1CF);
+  static const Color textMuted = Color(0xFF6F7AA3);
 
-  
-  static const Color backgroundDark = Color(0xFF050505);
-  static const Color backgroundCard = Color(0xFF0F0F0F);
-  static const Color backgroundCardLight = Color(0xFF151515);
-  static const Color backgroundElevated = Color(0xFF1C1C1C);
-  static const Color surfaceDark = Color(0xFF080808);
+  // Meaning
+  static const Color flame = Color(0xFFFF7A1A);
+  static const Color xp = Color(0xFFFFC83D);
+  static const Color heart = Color(0xFFFF4F6D);
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFAFBFC9);
-  static const Color textTertiary = Color(0xFF6B8A99);
-  static const Color textMuted = Color(0xFF4A6572);
+  // Quest kinds
+  static const Color commit = Color(0xFF34D399);
+  static const Color pullRequest = Color(0xFFA48BFF);
+  static const Color review = Color(0xFF4CC3FF);
+  static const Color issue = Color(0xFFF472B6);
 
-  // Status Colors
-  static const Color success = primary;
-  static const Color warning = primary;
-  static const Color error = primary;
-  static const Color info = primary;
+  // Leagues
+  static const Color bronze = Color(0xFFD08A57);
+  static const Color silver = Color(0xFFC3CBE0);
+  static const Color gold = Color(0xFFFFC83D);
+  static const Color diamond = Color(0xFF7DE3FF);
 
-  // Gradient Presets
-  static const List<Color> primaryGradient = [
-    primary,
-    primaryDark,
-  ];
+  // Contribution graph: GitHub's own dark-theme greens, so it reads as
+  // "your GitHub graph" at a glance.
+  static const Color heat0 = Color(0xFF222C4B);
+  static const Color heat1 = Color(0xFF0E4429);
+  static const Color heat2 = Color(0xFF006D32);
+  static const Color heat3 = Color(0xFF26A641);
+  static const Color heat4 = Color(0xFF39D353);
 
-  static const List<Color> xpGradient = primaryGradient;
-  static const List<Color> streakGradient = primaryGradient;
-  static const List<Color> heartGradient = primaryGradient;
+  static const List<Color> heatScale = [heat0, heat1, heat2, heat3, heat4];
 
-  static const List<Color> backgroundGradient = [
-    Color(0xFF050505),
-    Color(0xFF0F0F0F),
-    Color(0xFF020202),
-  ];
+  /// The darker "edge" under a chunky button or tile of [color].
+  static Color deepen(Color color, [double amount = 0.34]) {
+    return Color.lerp(color, const Color(0xFF000000), amount)!;
+  }
 
-  // League Colors
-  static const Color leagueBronze = Color(0xFF004D30); // Very dim green
-  static const Color leagueSilver = Color(0xFF008050); // Mid green
-  static const Color leagueGold = primaryDark;
-  static const Color leagueDiamond = primary;
-
-  // Contribution Heatmap
-  static const Color heatmapEmpty = Color(0xFF0F0F0F);
-  static const Color heatmapLevel1 = Color(0xFF004D30);
-  static const Color heatmapLevel2 = Color(0xFF008050);
-  static const Color heatmapLevel3 = Color(0xFF00D182);
-  static const Color heatmapLevel4 = Color(0xFF00FF9F);
+  static Color forLeague(String tier) {
+    switch (tier.toLowerCase()) {
+      case 'diamond':
+        return diamond;
+      case 'gold':
+        return gold;
+      case 'silver':
+        return silver;
+      default:
+        return bronze;
+    }
+  }
 }

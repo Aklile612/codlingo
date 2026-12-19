@@ -11,6 +11,7 @@ from sqlalchemy import select
 from app.core.database import async_session_factory
 from app.core.security import decrypt_token
 from app.models.user import User
+from app.services.activity_service import calendar_day_counts, compute_streaks
 from app.services.github_service import github_service
 from app.services.recommendation_service import recommendation_service
 from app.services.firebase_service import send_to_device, send_to_many
@@ -19,10 +20,21 @@ from app.workers.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 
+_loop: asyncio.AbstractEventLoop | None = None
+
+
 def _run_async(coro):
-    """Run an async coroutine inside a synchronous Celery task."""
-    loop = asyncio.get_event_loop()
-    return loop.run_until_complete(coro)
+    """
+    Run an async coroutine inside a synchronous Celery task.
+
+    One loop per worker process: the async DB engine pools connections per
+    loop, and asyncio.get_event_loop() without a running loop is deprecated.
+    """
+    global _loop
+    if _loop is None or _loop.is_closed():
+        _loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(_loop)
+    return _loop.run_until_complete(coro)
 
 
 @celery_app.task(name="app.workers.tasks.sync_user_github_data", bind=True, max_retries=3)
@@ -48,7 +60,12 @@ def sync_user_github_data(self, user_id: str) -> dict:
                 total_prs = contribs.get("totalPullRequestContributions", 0)
                 total_reviews = contribs.get("totalPullRequestReviewContributions", 0)
                 total_issues = contribs.get("totalIssueContributions", 0)
-                total_all = contribs.get("contributionCalendar", {}).get("totalContributions", 0)    
+                total_all = contribs.get("contributionCalendar", {}).get("totalContributions", 0)
+                current_streak, longest_streak = compute_streaks(
+                    calendar_day_counts(contribs), datetime.now(timezone.utc).date()
+                )
+                user.current_streak = current_streak
+                user.longest_streak = max(user.longest_streak or 0, longest_streak)
                 user.top_languages = languages
                 user.total_contributions = total_all
                 user.total_commits = total_commits
@@ -99,9 +116,9 @@ def refresh_user_recommendations(self, user_id: str) -> dict:
                 if user.fcm_device_token and len(recs) > 0:
                     send_to_device(
                         token=user.fcm_device_token,
-                        title="New Quests Available! 🎯",
-                        body="Your daily personalized PR & Issue recommendations are ready.",
-                        data={"click_action": "FLUTTER_NOTIFICATION_CLICK"}
+                        title="Fresh issues picked for you",
+                        body=f"{len(recs)} repos with open issues that match your languages.",
+                        data={"click_action": "FLUTTER_NOTIFICATION_CLICK", "route": "/quests"},
                     )
                     
                 return {"status": "success", "recommendations_built": len(recs)}
@@ -161,23 +178,22 @@ def check_streaks_and_notify_daily():
                     contribs = await github_service.fetch_contributions(
                         token, user.github_username, force_refresh=True
                     )
-                    calendar = contribs.get("contributionCalendar", {})
-                    weeks = calendar.get("weeks", [])
-                    
-                    committed_today = False
-                    if weeks:
-                        last_week = weeks[-1]
-                        for day in last_week.get("contributionDays", []):
-                            if day.get("date") == today_str:
-                                committed_today = day.get("contributionCount", 0) > 0
-                                break
-                    
+                    day_counts = calendar_day_counts(contribs)
+                    committed_today = day_counts.get(today_str, 0) > 0
+
                     if not committed_today:
+                        streak, _ = compute_streaks(day_counts, datetime.now(timezone.utc).date())
+                        if streak > 0:
+                            title = f"Your {streak}-day streak ends at midnight 🔥"
+                            body = "One commit keeps it alive. A typo fix counts."
+                        else:
+                            title = "Nothing shipped yet today"
+                            body = "One small commit starts a new streak."
                         send_to_device(
                             token=user.fcm_device_token,
-                            title="Save your streak! 🔥",
-                            body="You haven't committed any code today. Hop on GitHub quickly to keep it alive!",
-                            data={"click_action": "FLUTTER_NOTIFICATION_CLICK"}
+                            title=title,
+                            body=body,
+                            data={"click_action": "FLUTTER_NOTIFICATION_CLICK", "route": "/home"},
                         )
                         notified_count += 1
                 except Exception as exc:
@@ -200,9 +216,9 @@ def send_weekly_encouragement():
             if tokens:
                 send_to_many(
                     tokens=list(tokens),
-                    title="Weekend Challenge Time! ⚔️",
-                    body="It's the perfect time to knock out an open-source issue. Check your Quests tab!",
-                    data={"click_action": "FLUTTER_NOTIFICATION_CLICK"}
+                    title="Weekend: fix one issue",
+                    body="Your weekly quests reset Monday. Pick an issue from Codlingo and open a PR.",
+                    data={"click_action": "FLUTTER_NOTIFICATION_CLICK", "route": "/quests"},
                 )
             return {"weekly_inspirations_sent": len(tokens)}
             

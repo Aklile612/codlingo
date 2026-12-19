@@ -12,6 +12,7 @@ Algorithm:
 5. Return top 5–10 recommendations with reasons
 """
 
+import asyncio
 import logging
 import random
 from datetime import datetime, timedelta, timezone
@@ -59,6 +60,28 @@ LABEL_ACTION_MAP: dict[str, str] = {
     "test": "Add tests",
     "testing": "Add tests",
 }
+
+
+def is_actionable_issue(issue: dict[str, Any]) -> bool:
+    """
+    True if a newcomer could pick this up today.
+
+    The repo issues endpoint also returns pull requests, and an issue that is
+    assigned or locked is someone else's (or nobody's) to work on.
+    """
+    if "pull_request" in issue:
+        return False
+    if (issue.get("state") or "open") != "open":
+        return False
+    if issue.get("locked"):
+        return False
+    if issue.get("assignee") or issue.get("assignees"):
+        return False
+    return True
+
+
+def issue_identity(issue: dict[str, Any]) -> str:
+    return str(issue.get("id") or issue.get("html_url") or issue.get("url") or "")
 
 
 class RecommendationService:
@@ -138,38 +161,64 @@ class RecommendationService:
                 except Exception as exc:
                     logger.warning("Issue search failed for %s/%s: %s", lang, label_set, exc)
 
-        # 4. Find issues in starred repos ecosystem
+        # 4. Find issues in starred repos. GitHub ANDs comma-separated labels,
+        #    so each beginner label is fetched on its own.
         if starred_repos:
-            for repo in starred_repos[:10]:  # Top 10 starred repos
+            async def starred_issues(repo: dict[str, Any], label: str) -> list[dict[str, Any]]:
                 repo_name = repo.get("full_name", "")
-                if repo_name:
-                    try:
-                        issues = await self.github.fetch_repo_issues(
-                            token=token,
-                            repo_full_name=repo_name,
-                        )
-                        for issue in issues:
-                            all_candidates.append({
-                                "issue": issue,
-                                "source": "starred_repo",
-                                "matched_language": repo.get("language"),
-                                "matched_labels": [],
-                            })
-                    except Exception as exc:
-                        logger.debug("Starred repo issues fetch failed for %s: %s", repo_name, exc)
+                try:
+                    issues = await self.github.fetch_repo_issues(
+                        token=token,
+                        repo_full_name=repo_name,
+                        labels=label,
+                    )
+                except Exception as exc:
+                    logger.debug("Starred repo issues fetch failed for %s: %s", repo_name, exc)
+                    return []
+                return [
+                    {
+                        "issue": issue,
+                        "source": "starred_repo",
+                        "matched_language": repo.get("language"),
+                        "matched_labels": [label],
+                        "repo_full_name": repo_name,
+                    }
+                    for issue in issues
+                ]
+
+            starred_batches = await asyncio.gather(
+                *(
+                    starred_issues(repo, label)
+                    for repo in starred_repos[:8]
+                    if repo.get("full_name")
+                    for label in ("good first issue", "help wanted")
+                )
+            )
+            for batch in starred_batches:
+                all_candidates.extend(batch)
 
         # 5. Score all candidates
         scored = []
-        seen_repos: set[str] = set()
+        seen_issues: set[str] = set()
         user_repo_names = {r.get("full_name", "") for r in (user_repos or [])}
+        own_prefix = f"{username.lower()}/"
 
         for candidate in all_candidates:
             issue = candidate["issue"]
             repo_url = issue.get("repository_url", "")
             repo_full_name = self._extract_repo_name(repo_url) or candidate.get("repo_full_name", "")
 
-            # Skip user's own repos
-            if repo_full_name in user_repo_names:
+            if not repo_full_name or not is_actionable_issue(issue):
+                continue
+
+            # The same issue often matches several label searches.
+            identity = issue_identity(issue)
+            if not identity or identity in seen_issues:
+                continue
+            seen_issues.add(identity)
+
+            # Skip the user's own repos: the point is to contribute elsewhere.
+            if repo_full_name in user_repo_names or repo_full_name.lower().startswith(own_prefix):
                 continue
 
             score = self._score_candidate(
@@ -255,7 +304,8 @@ class RecommendationService:
                 "repo_stars": repo_info.get("stargazers_count", 0),
                 "repo_forks": repo_info.get("forks_count", 0),
                 "repo_topics": repo_info.get("topics", []),
-                "match_score": round(repo_data["score"], 3),
+                # Jitter can push a strong match past 1.0; the schema caps it there.
+                "match_score": round(min(repo_data["score"], 1.0), 3),
                 "match_reason": match_reason,
                 "suggested_action": issue_list[0]["suggested_action"] if issue_list else "Explore this repo",
                 "issues": issue_list,
@@ -322,6 +372,8 @@ class RecommendationService:
         seen_numbers: set[int] = set()
         unique_issues: list[dict[str, Any]] = []
         for issue in all_issues:
+            if not is_actionable_issue(issue):
+                continue
             num = issue.get("number", 0)
             if num not in seen_numbers:
                 seen_numbers.add(num)
@@ -618,13 +670,7 @@ class RecommendationService:
     ) -> dict[str, Any]:
         """Fetch basic repo metadata."""
         try:
-            repos = await self.github.search_repos(
-                token=token,
-                query=f"repo:{repo_full_name}",
-                per_page=1,
-            )
-            if repos:
-                return repos[0]
+            return await self.github.fetch_repo(token, repo_full_name)
         except Exception as exc:
             logger.debug("Repo info fetch failed for %s: %s", repo_full_name, exc)
         return {"full_name": repo_full_name}

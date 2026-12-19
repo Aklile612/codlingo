@@ -1,66 +1,70 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
-/// Handles Firebase Cloud Messaging: permissions, token lifecycle,
-/// and foreground/background message callbacks.
+/// Firebase Cloud Messaging: permission, device token, and taps.
 class PushNotificationService {
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  PushNotificationService({this.onForegroundMessage, this.onOpenRoute});
 
-  /// The latest FCM device token (null until [initialize] completes).
-  String? deviceToken;
+  /// Shows a message that arrived while the app was open.
+  final void Function(String title, String body)? onForegroundMessage;
 
-  /// Set up FCM: request permissions → get token → listen for refreshes.
-  /// Returns the initial device token (or null if permission denied).
+  /// Navigates when the user taps a notification. The backend sends a
+  /// `route` such as `/home` or `/quests` in the message data.
+  final void Function(String route)? onOpenRoute;
+
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
+
+  static bool get isAvailable => Firebase.apps.isNotEmpty;
+
+  /// Asks for permission and returns the device token, or null if the user
+  /// said no or Firebase isn't set up on this platform.
   Future<String?> initialize() async {
-    // 1. Request notification permission (shows the OS dialog on first launch)
-    final settings = await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
+    if (!isAvailable) return null;
+    final messaging = FirebaseMessaging.instance;
 
+    final settings = await messaging.requestPermission(alert: true, badge: true, sound: true);
     if (settings.authorizationStatus == AuthorizationStatus.denied) {
-      debugPrint('🔕 Push notification permission denied');
+      debugPrint('Push notifications: permission denied');
       return null;
     }
 
-    debugPrint('🔔 Push permission: ${settings.authorizationStatus}');
+    await dispose();
+    _subscriptions
+      ..add(FirebaseMessaging.onMessage.listen(_handleForeground))
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen(_handleOpened));
 
-    // 2. Grab the current FCM device token
-    deviceToken = await _messaging.getToken();
-    debugPrint('🔔 FCM Token: $deviceToken');
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) _handleOpened(initial);
 
-    // 3. Listen for token refreshes (happens when app is reinstalled,
-    //    user clears data, or Google rotates the token).
-    _messaging.onTokenRefresh.listen((newToken) {
-      debugPrint('🔔 FCM Token refreshed: $newToken');
-      deviceToken = newToken;
-      // The caller should re-upload this to the backend.
-      // We expose the stream via [onTokenRefresh] below.
-    });
-
-    // 4. Handle *foreground* messages (app open & visible)
-    FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
-
-    // 5. Handle when user taps a notification that opened the app from background
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
-
-    return deviceToken;
+    return messaging.getToken();
   }
 
-  /// Stream that emits whenever Google rotates the FCM token.
-  Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
+  Stream<String> get onTokenRefresh =>
+      isAvailable ? FirebaseMessaging.instance.onTokenRefresh : const Stream<String>.empty();
 
-  // ── Handlers ─────────────────────────────────────────────
-
-  void _handleForegroundMessage(RemoteMessage message) {
-    debugPrint('🔔 Foreground push: ${message.notification?.title} — ${message.notification?.body}');
-    // In the future we can show an in-app banner or snackbar here.
+  Future<void> deleteToken() async {
+    if (!isAvailable) return;
+    await FirebaseMessaging.instance.deleteToken();
   }
 
-  void _handleNotificationTap(RemoteMessage message) {
-    debugPrint('🔔 Notification tapped: ${message.data}');
-    // In the future we can deep-link to specific screens (e.g. quests).
+  Future<void> dispose() async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+  }
+
+  void _handleForeground(RemoteMessage message) {
+    final notification = message.notification;
+    if (notification == null) return;
+    onForegroundMessage?.call(notification.title ?? '', notification.body ?? '');
+  }
+
+  void _handleOpened(RemoteMessage message) {
+    final route = message.data['route'];
+    if (route is String && route.startsWith('/')) onOpenRoute?.call(route);
   }
 }

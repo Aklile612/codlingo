@@ -1,31 +1,39 @@
 """
-Authentication router — POST /auth/github.
+Authentication router.
+
+    POST /auth/github/exchange   OAuth code -> token, done server-side so the
+                                 client secret never ships in the app
+    POST /auth/github            sign in with a token the app already holds
 """
 
 import hashlib
-from fastapi import APIRouter, Depends, HTTPException, status
+
+import httpx
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import DbSession
 from app.core.security import encrypt_token
 from app.models.user import User
-from app.schemas.auth import AuthResponse, GitHubAuthRequest, UserResponse
-from app.services.github_service import github_service
+from app.schemas.auth import (
+    AuthResponse,
+    GitHubAuthRequest,
+    GitHubCodeExchangeRequest,
+    UserResponse,
+)
+from app.services.github_service import (
+    GitHubOAuthError,
+    GitHubOAuthNotConfigured,
+    github_service,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/github", response_model=AuthResponse)
-async def login_with_github(
-    request: GitHubAuthRequest, db: DbSession
-) -> AuthResponse:
-    """
-    Authenticate a user using a GitHub access token.
-    Validates the token, creates or updates the user profile,
-    and stores the token securely encrypted.
-    """
-    # 1. Validate token with GitHub
-    profile = await github_service.validate_token(request.access_token)
+async def _upsert_user(db: AsyncSession, access_token: str) -> User:
+    """Validate a GitHub token, then create or refresh the matching user."""
+    profile = await github_service.validate_token(access_token)
     if not profile:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -34,21 +42,17 @@ async def login_with_github(
 
     github_id = profile.get("id")
     github_username = profile.get("login")
-
     if not github_id or not github_username:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incomplete GitHub profile data",
         )
 
-    # 2. Check if user exists
-    stmt = select(User).where(User.github_id == github_id)
-    result = await db.execute(stmt)
+    result = await db.execute(select(User).where(User.github_id == github_id))
     user = result.scalar_one_or_none()
 
-    # 3. Create or update user
-    encrypted_token = encrypt_token(request.access_token)
-    token_hash = hashlib.sha256(request.access_token.encode()).hexdigest()
+    encrypted_token = encrypt_token(access_token)
+    token_hash = hashlib.sha256(access_token.encode()).hexdigest()
 
     if not user:
         user = User(
@@ -69,7 +73,6 @@ async def login_with_github(
         )
         db.add(user)
     else:
-        # Update mutable fields
         user.github_username = github_username
         user.display_name = profile.get("name") or user.display_name
         user.avatar_url = profile.get("avatar_url") or user.avatar_url
@@ -79,10 +82,49 @@ async def login_with_github(
         user.followers_count = profile.get("followers") or user.followers_count
         user.encrypted_access_token = encrypted_token
         user.token_hash = token_hash
+        user.is_active = True
 
     await db.commit()
     await db.refresh(user)
+    return user
 
+
+@router.post("/github/exchange", response_model=AuthResponse)
+async def exchange_github_code(
+    request: GitHubCodeExchangeRequest, db: DbSession
+) -> AuthResponse:
+    """Finish the GitHub OAuth flow: swap the redirect's code for a token and sign in."""
+    try:
+        access_token = await github_service.exchange_code_for_token(
+            request.code, request.redirect_uri
+        )
+    except GitHubOAuthNotConfigured as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except GitHubOAuthError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Couldn't reach GitHub to finish sign-in. Try again.",
+        ) from exc
+
+    user = await _upsert_user(db, access_token)
+    return AuthResponse(
+        user=UserResponse.model_validate(user),
+        message="Authentication successful",
+        access_token=access_token,
+    )
+
+
+@router.post("/github", response_model=AuthResponse)
+async def login_with_github(
+    request: GitHubAuthRequest, db: DbSession
+) -> AuthResponse:
+    """
+    Authenticate with a GitHub access token the app already holds.
+    Validates the token, creates or updates the user, and stores it encrypted.
+    """
+    user = await _upsert_user(db, request.access_token)
     return AuthResponse(
         user=UserResponse.model_validate(user),
         message="Authentication successful",

@@ -125,8 +125,12 @@ class CacheService:
         return f"gh:search:repos:{query}"
 
     @staticmethod
-    def key_repo_issues(repo_full_name: str) -> str:
-        return f"gh:repo:issues:{repo_full_name}"
+    def key_repo_issues(repo_full_name: str, labels: str = "") -> str:
+        return f"gh:repo:issues:{repo_full_name}:{labels}"
+
+    @staticmethod
+    def key_repo(repo_full_name: str) -> str:
+        return f"gh:repo:{repo_full_name}"
 
     @staticmethod
     def key_recommendations(user_id: str) -> str:

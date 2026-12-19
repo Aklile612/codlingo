@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../domain/entities/user_entity.dart';
+import '../../domain/services/gamification_service.dart';
 import '../../providers/auth_providers.dart';
-import '../widgets/streak_flame_widget.dart';
+import '../widgets/chunky_button.dart';
+import '../widgets/common.dart';
+import '../widgets/github_heatmap.dart';
 import '../widgets/hearts_indicator.dart';
-import '../widgets/xp_progress_bar.dart';
-import '../widgets/stat_card.dart';
 import '../widgets/league_badge.dart';
+import '../widgets/octicons.dart';
+import '../widgets/xp_progress_bar.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -15,383 +22,134 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-
     if (user == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: AppColors.backgroundGradient,
-          ),
-        ),
-        child: SafeArea(
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Profile',
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.textPrimary,
-                            letterSpacing: -0.8,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => context.push('/settings'),
-                        icon: const Icon(
-                          Icons.settings_rounded,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.xp,
+          backgroundColor: AppColors.surface,
+          onRefresh: () => ref.read(authProvider.notifier).refreshProfile(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () => context.push('/settings'),
+                  icon: const Icon(Icons.settings_rounded),
                 ),
               ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.backgroundCard,
-                          AppColors.backgroundCardLight.withValues(alpha: 0.35),
-                        ],
-                      ),
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.18),
-                      ),
+              _Header(user: user),
+              const SizedBox(height: 24),
+              _LevelCard(user: user),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatTile(
+                      icon: const Octicon(Octicons.flame, size: 20, color: AppColors.flame),
+                      value: '${user.currentStreak}',
+                      label: 'Day streak',
                     ),
-                    child: Column(
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StatTile(
+                      icon: const Icon(Icons.emoji_events_rounded, size: 20, color: AppColors.gold),
+                      value: '${user.longestStreak}',
+                      label: 'Longest streak',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatTile(
+                      icon: const Icon(Icons.bolt_rounded, size: 22, color: AppColors.xp),
+                      value: formatCount(user.xp),
+                      label: 'Total XP',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _StatTile(
+                      icon: const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 18,
+                        color: AppColors.review,
+                      ),
+                      value: formatCount(user.weeklyXp),
+                      label: 'XP this week',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
+              const SectionHeader('Hearts'),
+              _HeartsCard(user: user),
+              const SizedBox(height: 32),
+              const SectionHeader('Leagues'),
+              _LeagueCard(xp: user.xp),
+              const SizedBox(height: 32),
+              const SectionHeader('Past year on GitHub'),
+              Panel(
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            _ProfileAvatar(user: user),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.displayName.isNotEmpty
-                                        ? user.displayName
-                                        : user.githubUsername,
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '@${user.githubUsername}',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textTertiary,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      LeagueBadge(
-                                        tier: user.leagueTier,
-                                        size: 22,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        '${user.leagueTier} League',
-                                        style: const TextStyle(
-                                          color: AppColors.textSecondary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        _GitHubCount(
+                          glyph: Octicons.commit,
+                          color: AppColors.commit,
+                          value: user.totalCommits,
+                          label: 'Commits',
                         ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _MiniMetric(
-                                label: 'LEVEL',
-                                value: 'LVL ${user.level}',
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _MiniMetric(
-                                label: 'XP',
-                                value: '${user.xp}',
-                                color: AppColors.xpBlue,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _MiniMetric(
-                                label: 'STREAK',
-                                value: '${user.currentStreak}',
-                                color: AppColors.streakOrange,
-                              ),
-                            ),
-                          ],
+                        _GitHubCount(
+                          glyph: Octicons.pullRequest,
+                          color: AppColors.pullRequest,
+                          value: user.totalPRs,
+                          label: 'PRs',
+                        ),
+                        _GitHubCount(
+                          glyph: Octicons.codeReview,
+                          color: AppColors.review,
+                          value: user.totalReviews,
+                          label: 'Reviews',
+                        ),
+                        _GitHubCount(
+                          glyph: Octicons.issueOpened,
+                          color: AppColors.issue,
+                          value: user.totalIssues,
+                          label: 'Issues',
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 18),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    GitHubHeatmap(counts: user.contributionCounts),
+                  ],
                 ),
               ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundCard,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: AppColors.heartRed.withValues(alpha: 0.1),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Lives',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        HeartsRow(
-                          currentHearts: user.hearts,
-                          maxHearts: user.maxHearts,
-                          heartSize: 24,
-                        ),
-                      ],
-                    ),
+              if (user.githubUsername.isNotEmpty && !ref.watch(authProvider).isDemo) ...[
+                const SizedBox(height: 20),
+                ChunkyButton.secondary(
+                  label: 'Open your GitHub profile',
+                  leading: const Octicon(
+                    Octicons.markGithub,
+                    size: 20,
+                    color: AppColors.textPrimary,
                   ),
+                  onPressed: () => openExternal(Uri.https('github.com', '/${user.githubUsername}')),
                 ),
-              ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Activity Snapshot',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1.2,
-                    children: [
-                      StatCard(
-                        label: 'Commits',
-                        value: '${user.totalCommits}',
-                        icon: Icons.code,
-                        color: AppColors.primary,
-                      ),
-                      StatCard(
-                        label: 'PRs Opened',
-                        value: '${user.totalPRs}',
-                        icon: Icons.merge_type,
-                        color: AppColors.xpBlue,
-                      ),
-                      StatCard(
-                        label: 'Reviews',
-                        value: '${user.totalReviews}',
-                        icon: Icons.rate_review,
-                        color: AppColors.purple,
-                      ),
-                      StatCard(
-                        label: 'Issues Closed',
-                        value: '${user.totalIssues}',
-                        icon: Icons.bug_report,
-                        color: AppColors.streakOrange,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppColors.streakOrange.withValues(alpha: 0.12),
-                          AppColors.streakOrangeLight.withValues(alpha: 0.04),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: AppColors.streakOrange.withValues(alpha: 0.18),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        StreakFlameWidget(
-                          streakCount: user.currentStreak,
-                          size: 54,
-                          showCount: false,
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Streak Momentum',
-                                style: TextStyle(
-                                  color: AppColors.textTertiary,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                  letterSpacing: 1.1,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${user.currentStreak} Day Streak',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.streakOrange,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Longest run: ${user.longestStreak} days',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textTertiary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.backgroundCard,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: AppColors.backgroundCardLight,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Profile Details',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _DetailRow(
-                          label: 'GitHub',
-                          value: '@${user.githubUsername}',
-                        ),
-                        _DetailRow(
-                          label: 'Member since',
-                          value: _formatDate(user.createdAt),
-                        ),
-                        _DetailRow(
-                          label: 'Last active',
-                          value: user.lastActiveDate != null
-                              ? _formatDate(user.lastActiveDate!)
-                              : 'Unknown',
-                        ),
-                        _DetailRow(
-                          label: 'Streak freezes',
-                          value: '${user.streakFreezes}',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-                  child: XpProgressBar(
-                    currentXp: user.xp,
-                    xpForNextLevel: 100,
-                    level: user.level,
-                  ),
-                ),
-              ),
+              ],
             ],
           ),
         ),
@@ -400,141 +158,98 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({required this.user});
+class _Header extends StatelessWidget {
+  const _Header({required this.user});
 
-  final dynamic user;
+  final UserEntity user;
 
   @override
   Widget build(BuildContext context) {
-    final hasAvatar = user.avatarUrl.isNotEmpty;
-    final fallbackInitial = user.displayName.isNotEmpty
-        ? user.displayName[0].toUpperCase()
-        : user.githubUsername[0].toUpperCase();
-
-    return Container(
-      width: 76,
-      height: 76,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(colors: AppColors.primaryGradient),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.3),
-            blurRadius: 20,
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(3),
-      child: ClipOval(
-        child: hasAvatar
-            ? Image.network(
-                user.avatarUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _avatarFallback(fallbackInitial),
-              )
-            : _avatarFallback(fallbackInitial),
-      ),
-    );
-  }
-
-  Widget _avatarFallback(String initial) {
-    return Container(
-      color: AppColors.backgroundCardLight,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: const TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.w900,
-          color: AppColors.textPrimary,
+    return Column(
+      children: [
+        UserAvatar(
+          url: user.avatarUrl,
+          name: user.name,
+          size: 92,
+          ringColor: AppColors.forLeague(user.leagueTier),
         ),
-      ),
+        const SizedBox(height: 14),
+        Text(user.name, style: AppText.title, textAlign: TextAlign.center),
+        if (user.displayName.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(user.githubUsername, style: AppText.caption),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LeagueBadge(tier: user.leagueTier, size: 24),
+            const SizedBox(width: 6),
+            Text(
+              '${user.leagueTier} league',
+              style: AppText.bodyStrong.copyWith(color: AppColors.forLeague(user.leagueTier)),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _MiniMetric extends StatelessWidget {
-  const _MiniMetric({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+class _LevelCard extends StatelessWidget {
+  const _LevelCard({required this.user});
 
-  final String label;
-  final String value;
-  final Color color;
+  final UserEntity user;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: color.withValues(alpha: 0.18)),
-      ),
+    return Panel(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textTertiary,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-            ),
+          Row(
+            children: [
+              Text('Level ${user.level}', style: AppText.heading),
+              const Spacer(),
+              Text(
+                '${user.xpIntoLevel} / ${AppConstants.xpPerLevel} XP',
+                style: AppText.small.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-            textAlign: TextAlign.center,
-          ),
+          const SizedBox(height: 12),
+          ProgressTrack(value: user.levelProgress, height: 14),
+          const SizedBox(height: 10),
+          Text('${user.xpToNextLevel} XP to level ${user.level + 1}', style: AppText.caption),
         ],
       ),
     );
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.label, required this.value});
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.icon, required this.value, required this.label});
 
-  final String label;
+  final Widget icon;
   final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      radius: 16,
       child: Row(
         children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                letterSpacing: 0.4,
-              ),
-            ),
-          ),
+          icon,
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-              textAlign: TextAlign.right,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, style: AppText.title.copyWith(fontSize: 20)),
+                Text(label, style: AppText.small),
+              ],
             ),
           ),
         ],
@@ -543,20 +258,134 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-String _formatDate(DateTime date) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${months[date.month - 1]} ${date.day}, ${date.year}';
+class _HeartsCard extends StatelessWidget {
+  const _HeartsCard({required this.user});
+
+  final UserEntity user;
+
+  @override
+  Widget build(BuildContext context) {
+    final String status;
+    if (user.hearts == 0) {
+      status = 'Out of hearts. Ship something today to start winning them back.';
+    } else if (user.hasFullHearts) {
+      status = 'Full hearts. Nice.';
+    } else {
+      final missing = user.maxHearts - user.hearts;
+      status =
+          missing == 1
+              ? 'One heart down. Ship today to win it back.'
+              : '$missing hearts down. Each day you ship wins one back.';
+    }
+
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HeartsRow(hearts: user.hearts, maxHearts: user.maxHearts, size: 28),
+          const SizedBox(height: 12),
+          Text(status, style: AppText.bodyStrong),
+          const SizedBox(height: 4),
+          Text(
+            'Every full day without a contribution costs a heart. Every day you ship wins one back.',
+            style: AppText.caption,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LeagueCard extends StatelessWidget {
+  const _LeagueCard({required this.xp});
+
+  final int xp;
+
+  @override
+  Widget build(BuildContext context) {
+    final tier = GamificationService.leagueTier(xp);
+    final next = GamificationService.nextLeague(xp);
+
+    if (next == null) {
+      return Panel(
+        child: Row(
+          children: [
+            LeagueBadge(tier: tier, size: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text('Diamond is the top league. You made it.', style: AppText.bodyStrong),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final floor = switch (tier) {
+      AppConstants.leagueSilver => AppConstants.silverXp,
+      AppConstants.leagueGold => AppConstants.goldXp,
+      _ => 0,
+    };
+    final ceiling = xp + next.xpNeeded;
+    final progress = (xp - floor) / (ceiling - floor);
+
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              LeagueBadge(tier: tier, size: 36),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ProgressTrack(
+                  value: progress,
+                  color: AppColors.forLeague(next.tier),
+                  height: 12,
+                ),
+              ),
+              const SizedBox(width: 10),
+              LeagueBadge(tier: next.tier, size: 36),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('${formatCount(next.xpNeeded)} XP to ${next.tier}', style: AppText.bodyStrong),
+          const SizedBox(height: 2),
+          Text(
+            'Leagues go by total XP: Silver at ${formatCount(AppConstants.silverXp)}, '
+            'Gold at ${formatCount(AppConstants.goldXp)}, '
+            'Diamond at ${formatCount(AppConstants.diamondXp)}.',
+            style: AppText.caption,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GitHubCount extends StatelessWidget {
+  const _GitHubCount({
+    required this.glyph,
+    required this.color,
+    required this.value,
+    required this.label,
+  });
+
+  final String glyph;
+  final Color color;
+  final int value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Octicon(glyph, size: 18, color: color),
+          const SizedBox(height: 6),
+          Text(formatCompact(value), style: AppText.number.copyWith(fontSize: 17)),
+          Text(label, style: AppText.small),
+        ],
+      ),
+    );
+  }
 }

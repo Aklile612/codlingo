@@ -43,8 +43,7 @@ class LeagueEntryEntity {
       avatarUrl: (map['avatarUrl'] ?? map['avatar_url'] ?? '').toString(),
       weeklyXp: parseInt(map['weeklyXp'] ?? map['weekly_xp'] ?? map['xp']),
       rank: parseInt(map['rank']),
-      leagueTier: (map['leagueTier'] ?? map['league_tier'] ?? 'Bronze')
-          .toString(),
+      leagueTier: (map['leagueTier'] ?? map['league_tier'] ?? 'Bronze').toString(),
       currentStreak: parseInt(map['currentStreak'] ?? map['current_streak']),
     );
   }
