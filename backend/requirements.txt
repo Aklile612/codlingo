@@ -30,4 +30,3 @@ pytest==8.3.5
 pytest-asyncio==0.25.3
 aiosqlite==0.21.0  # in-memory DB for tests
 httpx  # also used as test client
-firebase-admin==6.4.0

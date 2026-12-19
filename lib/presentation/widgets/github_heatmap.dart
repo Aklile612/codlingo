@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/services/gamification_service.dart';
 import 'common.dart';
@@ -47,6 +46,8 @@ class GitHubHeatmap extends StatelessWidget {
       maxCount = math.max(maxCount, count);
     }
 
+    final c = context.colors;
+    final small = context.type.label.copyWith(fontSize: 10, fontWeight: FontWeight.w500);
     final gridHeight = 7 * cell + 6 * gap;
     final gridWidth = weeks * cell + (weeks - 1) * gap;
 
@@ -71,7 +72,7 @@ class GitHubHeatmap extends StatelessWidget {
                         child: Text(
                           // Rows run Sunday (0) to Saturday (6).
                           const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][row],
-                          style: AppText.small.copyWith(fontSize: 10),
+                          style: small,
                         ),
                       ),
                   ],
@@ -92,7 +93,9 @@ class GitHubHeatmap extends StatelessWidget {
                       gap: gap,
                       maxCount: maxCount,
                       topOffset: _monthRow,
-                      labelStyle: AppText.small.copyWith(fontSize: 10),
+                      labelStyle: small,
+                      scale: c.heat,
+                      todayRing: c.text,
                     ),
                   ),
                 ),
@@ -104,14 +107,11 @@ class GitHubHeatmap extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${formatCount(total)} contributions in the last year',
-                    style: AppText.caption,
-                  ),
+                  child: Text('${formatCount(total)} contributions', style: context.type.caption),
                 ),
-                Text('Less', style: AppText.small.copyWith(fontSize: 10)),
+                Text('Less', style: small),
                 const SizedBox(width: 4),
-                for (final color in AppColors.heatScale)
+                for (final color in c.heat)
                   Container(
                     width: 10,
                     height: 10,
@@ -122,7 +122,7 @@ class GitHubHeatmap extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(width: 4),
-                Text('More', style: AppText.small.copyWith(fontSize: 10)),
+                Text('More', style: small),
               ],
             ),
           ],
@@ -143,6 +143,8 @@ class _HeatmapPainter extends CustomPainter {
     required this.maxCount,
     required this.topOffset,
     required this.labelStyle,
+    required this.scale,
+    required this.todayRing,
   });
 
   final Map<String, int> counts;
@@ -154,6 +156,8 @@ class _HeatmapPainter extends CustomPainter {
   final int maxCount;
   final double topOffset;
   final TextStyle labelStyle;
+  final List<Color> scale;
+  final Color todayRing;
 
   int _level(int count) {
     if (count <= 0 || maxCount <= 0) return 0;
@@ -191,7 +195,7 @@ class _HeatmapPainter extends CustomPainter {
         final day = DateTime(weekStart.year, weekStart.month, weekStart.day + weekday);
         if (day.isAfter(today)) break;
         final count = counts[GamificationService.dateKey(day)] ?? 0;
-        paint.color = AppColors.heatScale[_level(count)];
+        paint.color = scale[_level(count)];
         final rect = Rect.fromLTWH(x, topOffset + weekday * (cell + gap), cell, cell);
         canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
         if (day == today) {
@@ -199,8 +203,8 @@ class _HeatmapPainter extends CustomPainter {
               Paint()
                 ..style = PaintingStyle.stroke
                 ..strokeWidth = 1.5
-                ..color = AppColors.textPrimary.withValues(alpha: 0.8);
-          canvas.drawRRect(RRect.fromRectAndRadius(rect.inflate(1), radius), ring);
+                ..color = todayRing.withValues(alpha: 0.7);
+          canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(0.75), radius), ring);
         }
       }
     }
@@ -208,5 +212,9 @@ class _HeatmapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HeatmapPainter old) =>
-      old.counts != counts || old.today != today || old.maxCount != maxCount;
+      old.counts != counts ||
+      old.today != today ||
+      old.maxCount != maxCount ||
+      old.scale != scale ||
+      old.labelStyle != labelStyle;
 }

@@ -4,13 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/app_globals.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/issue_pick.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/issue_providers.dart';
 import '../../providers/quest_providers.dart';
-import 'chunky_button.dart';
+import 'buttons.dart';
 import 'common.dart';
 import 'octicons.dart';
 
@@ -36,8 +35,8 @@ Future<void> finishIssue(WidgetRef ref) async {
   final fixReady = ref.read(questsProvider).all.any((q) => q.id == 'daily_issue' && q.isClaimable);
   AppGlobals.showMessage(
     fixReady
-        ? 'GitHub linked your PR. Fix an issue is ready to collect.'
-        : 'Nice work. GitHub can take a few minutes to link the PR; '
+        ? 'GitHub linked your pull request. Fix an issue is ready to collect.'
+        : 'GitHub can take a few minutes to link the pull request. '
             'Fix an issue fills in when it does.',
   );
 }
@@ -47,12 +46,8 @@ Future<void> confirmDropIssue(BuildContext context, WidgetRef ref) async {
     context: context,
     builder:
         (dialogContext) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text('Drop this issue?', style: AppText.heading),
-          content: Text(
-            "It won't be suggested again. You'll get the next pick instead.",
-            style: AppText.body,
-          ),
+          title: const Text('Drop this issue?'),
+          content: const Text("It won't be suggested again. You'll get the next pick instead."),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -60,7 +55,7 @@ Future<void> confirmDropIssue(BuildContext context, WidgetRef ref) async {
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: TextButton.styleFrom(foregroundColor: AppColors.heart),
+              style: TextButton.styleFrom(foregroundColor: dialogContext.colors.danger),
               child: const Text('Drop it'),
             ),
           ],
@@ -72,12 +67,13 @@ Future<void> confirmDropIssue(BuildContext context, WidgetRef ref) async {
 Future<void> showIssueSheet(BuildContext context, WidgetRef ref, IssuePick pick) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     builder:
         (sheetContext) => SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: IssuePickCard(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: _IssueDetails(
               pick: pick,
               onStart: () {
                 Navigator.of(sheetContext).pop();
@@ -93,7 +89,38 @@ Future<void> showIssueSheet(BuildContext context, WidgetRef ref, IssuePick pick)
   );
 }
 
-// ── Cards ──────────────────────────────────────────────────
+// ── Pieces ─────────────────────────────────────────────────
+
+class _OwnerAvatar extends StatelessWidget {
+  const _OwnerAvatar({required this.pick, this.size = 30});
+
+  final IssuePick pick;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fallback = Container(
+      color: c.raised,
+      alignment: Alignment.center,
+      child: Text(
+        pick.owner.isEmpty ? '?' : pick.owner[0].toUpperCase(),
+        style: context.type.heading.copyWith(fontSize: size * 0.45),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.3),
+      child: SizedBox.square(
+        dimension: size,
+        child: Image.network(
+          pick.ownerAvatarUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      ),
+    );
+  }
+}
 
 class _RepoLine extends StatelessWidget {
   const _RepoLine({required this.pick});
@@ -102,65 +129,116 @@ class _RepoLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Row(
       children: [
-        UserAvatar(url: pick.ownerAvatarUrl, name: pick.owner, size: 26, square: true),
+        _OwnerAvatar(pick: pick),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             pick.repoFullName,
-            style: AppText.mono.copyWith(color: AppColors.textPrimary),
+            style: context.type.mono,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
         if (pick.stars > 0) ...[
           const SizedBox(width: 8),
-          const Octicon(Octicons.starFill, size: 14, color: AppColors.xp),
+          Octicon(Octicons.starFill, size: 13, color: c.textMuted),
           const SizedBox(width: 4),
-          Text(
-            formatCompact(pick.stars),
-            style: AppText.small.copyWith(color: AppColors.textSecondary),
-          ),
+          Text(formatCompact(pick.stars), style: context.type.caption),
         ],
       ],
     );
   }
 }
 
-class _IssueMeta extends StatelessWidget {
-  const _IssueMeta({required this.pick});
+class _Tags extends StatelessWidget {
+  const _Tags({required this.pick});
 
   final IssuePick pick;
 
   @override
   Widget build(BuildContext context) {
-    final labels = pick.labels.take(3).toList();
+    final c = context.colors;
+    final language = pick.language;
+    bool friendly(String label) {
+      final l = label.toLowerCase();
+      return l.contains('good first') || l.contains('beginner') || l.contains('easy');
+    }
+
     return Wrap(
       spacing: 6,
       runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Pill('#${pick.number}', color: AppColors.issue, mono: true),
-        for (final label in labels) Pill(label, color: _labelColor(label)),
-        if (pick.language != null && pick.language!.isNotEmpty)
-          Pill(pick.language!, color: AppColors.review),
-        if (pick.comments > 0) Pill(pick.comments == 1 ? '1 comment' : '${pick.comments} comments'),
+        for (final label in pick.labels.take(2))
+          Tag(label, color: friendly(label) ? c.success : null),
+        if (language != null && language.isNotEmpty) Tag(language),
+        Tag('#${pick.number}', mono: true),
       ],
     );
   }
+}
 
-  static Color _labelColor(String label) {
-    final l = label.toLowerCase();
-    if (l.contains('good first') || l.contains('beginner') || l.contains('easy')) {
-      return AppColors.commit;
-    }
-    if (l.contains('help')) return AppColors.review;
-    if (l.contains('doc')) return AppColors.pullRequest;
-    if (l.contains('bug')) return AppColors.heart;
-    return AppColors.textSecondary;
+class _Title extends StatelessWidget {
+  const _Title({required this.pick});
+
+  final IssuePick pick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      link: true,
+      hint: 'Opens the issue on GitHub',
+      child: GestureDetector(
+        onTap: () => openExternal(Uri.parse(pick.url)),
+        child: Text(
+          pick.title,
+          style: context.type.heading.copyWith(fontSize: 19, height: 1.3, letterSpacing: -0.2),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
   }
 }
+
+class _IssueDetails extends StatelessWidget {
+  const _IssueDetails({required this.pick, required this.onStart, required this.onSkip});
+
+  final IssuePick pick;
+  final VoidCallback onStart;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.type;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _RepoLine(pick: pick),
+        const SizedBox(height: 14),
+        _Title(pick: pick),
+        const SizedBox(height: 12),
+        _Tags(pick: pick),
+        if (pick.matchReason.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(pick.matchReason, style: type.caption.copyWith(fontWeight: FontWeight.w500)),
+        ],
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(child: AppButton(label: 'Start this issue', onPressed: onStart)),
+            const SizedBox(width: 10),
+            AppButton(label: 'Skip', tone: ButtonTone.secondary, expand: false, onPressed: onSkip),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// ── Cards ──────────────────────────────────────────────────
 
 /// One recommended issue, with the choice to take it on or pass.
 class IssuePickCard extends StatelessWidget {
@@ -172,57 +250,7 @@ class IssuePickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _RepoLine(pick: pick),
-          const SizedBox(height: 14),
-          Text(
-            pick.title,
-            style: AppText.heading.copyWith(fontSize: 19, height: 1.25),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (pick.bodyPreview.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              pick.bodyPreview.trim(),
-              style: AppText.caption,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-          const SizedBox(height: 12),
-          _IssueMeta(pick: pick),
-          if (pick.matchReason.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.auto_awesome_rounded, size: 15, color: AppColors.xp),
-                const SizedBox(width: 6),
-                Expanded(child: Text(pick.matchReason, style: AppText.caption)),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          ChunkyButton(label: 'Start this issue', onPressed: onStart),
-          Row(
-            children: [
-              TextButton(onPressed: onSkip, child: const Text('Skip')),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: () => openExternal(Uri.parse(pick.url)),
-                icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                label: const Text('Read on GitHub'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+    return AppCard(child: _IssueDetails(pick: pick, onStart: onStart, onSkip: onSkip));
   }
 }
 
@@ -243,65 +271,49 @@ class StartedIssueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Panel(
-      borderColor: AppColors.issue.withValues(alpha: 0.6),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    final c = context.colors;
+    final type = context.type;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Octicon(Octicons.issueOpened, size: 16, color: AppColors.issue),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  "You're fixing",
-                  style: AppText.caption.copyWith(
-                    color: AppColors.issue,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (startedAt != null) Text('Started ${formatAgo(startedAt!)}', style: AppText.small),
-            ],
-          ),
-          const SizedBox(height: 12),
           _RepoLine(pick: pick),
-          const SizedBox(height: 10),
-          Text(
-            pick.title,
-            style: AppText.heading.copyWith(fontSize: 19, height: 1.25),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 16),
-          const _Step(number: 1, text: "Read the issue and leave a comment saying you're on it."),
+          const SizedBox(height: 14),
+          _Title(pick: pick),
+          if (startedAt != null) ...[
+            const SizedBox(height: 6),
+            Text('Started ${formatAgo(startedAt!)}', style: type.caption),
+          ],
+          const SizedBox(height: 20),
+          const _Step(number: 1, text: "Comment on the issue to say you're working on it."),
           const _Step(number: 2, text: 'Fork the repo and make the fix on a new branch.'),
           _Step(
             number: 3,
-            text: 'Open a pull request with this line in its description:',
+            text: 'Open a pull request with this line in the description:',
             child: _CopyLine(text: pick.closingLine),
           ),
           const _Step(
             number: 4,
-            text: 'Come back here. Once GitHub links the PR, Fix an issue is ready to collect.',
+            text: 'Once GitHub links the pull request, Fix an issue is ready to collect.',
             last: true,
           ),
-          const SizedBox(height: 6),
-          ChunkyButton(
+          const SizedBox(height: 10),
+          AppButton(
             label: 'Open the issue',
-            leading: const Octicon(Octicons.markGithub, size: 20, color: AppColors.ink),
+            leading: Octicon(Octicons.markGithub, size: 18, color: c.onAccent),
             onPressed: () => openExternal(Uri.parse(pick.url)),
           ),
+          const SizedBox(height: 2),
           Row(
             children: [
-              TextButton(onPressed: onDrop, child: const Text('Drop it')),
-              const Spacer(),
               TextButton(
-                onPressed: onOpenedPr,
-                style: TextButton.styleFrom(foregroundColor: AppColors.commit),
-                child: const Text('I opened the PR'),
+                onPressed: onDrop,
+                style: TextButton.styleFrom(foregroundColor: c.textMuted),
+                child: const Text('Drop it'),
               ),
+              const Spacer(),
+              TextButton(onPressed: onOpenedPr, child: const Text('I opened the pull request')),
             ],
           ),
         ],
@@ -320,8 +332,10 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final type = context.type;
     return Padding(
-      padding: EdgeInsets.only(bottom: last ? 8 : 12),
+      padding: EdgeInsets.only(bottom: last ? 4 : 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -329,8 +343,8 @@ class _Step extends StatelessWidget {
             width: 24,
             height: 24,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: AppColors.surfaceRaised, shape: BoxShape.circle),
-            child: Text('$number', style: AppText.small.copyWith(color: AppColors.textPrimary)),
+            decoration: BoxDecoration(color: c.raised, shape: BoxShape.circle),
+            child: Text('$number', style: type.label.copyWith(color: c.text)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -339,7 +353,7 @@ class _Step extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(text, style: AppText.body.copyWith(fontSize: 14)),
+                  child: Text(text, style: type.body.copyWith(fontSize: 14, height: 1.4)),
                 ),
                 if (child != null) ...[const SizedBox(height: 8), child!],
               ],
@@ -358,29 +372,33 @@ class _CopyLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Material(
-      color: AppColors.ink,
-      borderRadius: BorderRadius.circular(10),
+      color: c.background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: c.line),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         onTap: () async {
           await Clipboard.setData(ClipboardData(text: text));
-          AppGlobals.showMessage('Copied. Paste it into the PR description.');
+          AppGlobals.showMessage('Copied. Paste it into the pull request description.');
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   text,
-                  style: AppText.mono.copyWith(color: AppColors.commit),
+                  style: context.type.mono.copyWith(color: c.success),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.copy_rounded, size: 18, color: AppColors.textSecondary),
+              Icon(Icons.copy_rounded, size: 17, color: c.textMuted, semanticLabel: 'Copy'),
             ],
           ),
         ),
@@ -389,7 +407,7 @@ class _CopyLine extends StatelessWidget {
   }
 }
 
-/// A compact issue row for lists. Tapping it opens the full card.
+/// A compact issue row for lists. Tapping it opens the full details.
 class IssueRow extends ConsumerWidget {
   const IssueRow({super.key, required this.pick});
 
@@ -397,37 +415,39 @@ class IssueRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Panel(
-      padding: const EdgeInsets.all(14),
-      radius: 16,
+    final type = context.type;
+    return InkWell(
       onTap: () => showIssueSheet(context, ref, pick),
-      child: Row(
-        children: [
-          UserAvatar(url: pick.ownerAvatarUrl, name: pick.owner, size: 36, square: true),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${pick.repoFullName}#${pick.number}',
-                  style: AppText.mono.copyWith(fontSize: 12),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  pick.title,
-                  style: AppText.bodyStrong.copyWith(fontSize: 14),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        child: Row(
+          children: [
+            _OwnerAvatar(pick: pick, size: 34),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pick.title,
+                    style: type.bodyStrong.copyWith(fontSize: 15),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${pick.repoFullName} #${pick.number}',
+                    style: type.mono.copyWith(fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
-        ],
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, color: context.colors.textMuted),
+          ],
+        ),
       ),
     );
   }
@@ -441,11 +461,12 @@ class IssueEmptyCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(issuePicksProvider);
     final isDemo = ref.watch(authProvider).isDemo;
+    final type = context.type;
 
     final String title;
     final String body;
     if (isDemo) {
-      title = 'Issues are matched to you';
+      title = 'Issues matched to you';
       body =
           'Sign in with GitHub and Codlingo finds open, unassigned issues in '
           'the languages you already write.';
@@ -455,39 +476,39 @@ class IssueEmptyCard extends ConsumerWidget {
     } else {
       title = "You've seen every pick for now";
       body =
-          'Star a few projects you like on GitHub and new issues from them show up here. '
-          'Or browse good first issues across GitHub.';
+          'Star a few projects you like on GitHub and new issues from them show up here, '
+          'or browse good first issues across GitHub.';
     }
 
-    return Panel(
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Octicon(Octicons.issueOpened, size: 24, color: AppColors.issue),
-          const SizedBox(height: 10),
-          Text(title, style: AppText.heading),
+          Text(title, style: type.heading),
           const SizedBox(height: 4),
-          Text(body, style: AppText.caption),
+          Text(body, style: type.body.copyWith(fontSize: 14)),
           const SizedBox(height: 16),
-          if (isDemo)
-            ChunkyButton(
+          if (isDemo) ...[
+            AppButton(
               label: 'Sign in with GitHub',
               onPressed: () async {
                 await ref.read(authProvider.notifier).logout();
                 if (context.mounted) context.go('/login');
               },
-            )
-          else ...[
-            ChunkyButton(
+            ),
+            const SizedBox(height: 8),
+          ] else ...[
+            AppButton(
               label: state.error != null ? 'Try again' : 'Find new issues',
+              tone: ButtonTone.secondary,
               isLoading: state.isLoading,
               onPressed: () => ref.read(issuePicksProvider.notifier).load(forceRefresh: true),
             ),
-            const SizedBox(height: 4),
             Center(
               child: TextButton(
                 onPressed: () => openExternal(goodFirstIssueSearch),
-                child: const Text('Browse good first issues on GitHub'),
+                child: const Text('Browse good first issues'),
               ),
             ),
           ],

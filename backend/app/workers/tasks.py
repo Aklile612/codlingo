@@ -14,7 +14,6 @@ from app.models.user import User
 from app.services.activity_service import calendar_day_counts, compute_streaks
 from app.services.github_service import github_service
 from app.services.recommendation_service import recommendation_service
-from app.services.firebase_service import send_to_device, send_to_many
 from app.workers.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -111,16 +110,7 @@ def refresh_user_recommendations(self, user_id: str) -> dict:
                     top_languages=user.top_languages,
                     starred_repos=starred,
                 )
-                
-                # Automatically dispatch push notification if new quests are found!
-                if user.fcm_device_token and len(recs) > 0:
-                    send_to_device(
-                        token=user.fcm_device_token,
-                        title="Fresh issues picked for you",
-                        body=f"{len(recs)} repos with open issues that match your languages.",
-                        data={"click_action": "FLUTTER_NOTIFICATION_CLICK", "route": "/quests"},
-                    )
-                    
+
                 return {"status": "success", "recommendations_built": len(recs)}
             except Exception as exc:
                 logger.error("Recommendation refresh failed for user=%s: %s", user.github_username, exc)
@@ -159,67 +149,3 @@ def refresh_all_recommendations():
             return {"users_scheduled": len(user_ids)}
             
     return _run_async(_schedule_refresh())
-
-
-@celery_app.task(name="app.workers.tasks.check_streaks_and_notify_daily")
-def check_streaks_and_notify_daily():
-    """Beat task running daily to check if users have committed today. If not, sends a warning."""
-    async def _check_and_notify():
-        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        async with async_session_factory() as db:
-            stmt = select(User).where(User.is_active.is_(True)).where(User.fcm_device_token.is_not(None))
-            result = await db.execute(stmt)
-            users = result.scalars().all()
-            
-            notified_count = 0
-            for user in users:
-                try:
-                    token = decrypt_token(user.encrypted_access_token)
-                    contribs = await github_service.fetch_contributions(
-                        token, user.github_username, force_refresh=True
-                    )
-                    day_counts = calendar_day_counts(contribs)
-                    committed_today = day_counts.get(today_str, 0) > 0
-
-                    if not committed_today:
-                        streak, _ = compute_streaks(day_counts, datetime.now(timezone.utc).date())
-                        if streak > 0:
-                            title = f"Your {streak}-day streak ends at midnight 🔥"
-                            body = "One commit keeps it alive. A typo fix counts."
-                        else:
-                            title = "Nothing shipped yet today"
-                            body = "One small commit starts a new streak."
-                        send_to_device(
-                            token=user.fcm_device_token,
-                            title=title,
-                            body=body,
-                            data={"click_action": "FLUTTER_NOTIFICATION_CLICK", "route": "/home"},
-                        )
-                        notified_count += 1
-                except Exception as exc:
-                    logger.error("Failed streak check for %s: %s", user.github_username, exc)
-                    
-            return {"streak_warnings_sent": notified_count}
-            
-    return _run_async(_check_and_notify())
-
-
-@celery_app.task(name="app.workers.tasks.send_weekly_encouragement")
-def send_weekly_encouragement():
-    """Beat task running on Friday tracking weekly issue-closing motivations."""
-    async def _weekly_blast():
-        async with async_session_factory() as db:
-            stmt = select(User.fcm_device_token).where(User.is_active.is_(True)).where(User.fcm_device_token.is_not(None))
-            result = await db.execute(stmt)
-            tokens = result.scalars().all()
-            
-            if tokens:
-                send_to_many(
-                    tokens=list(tokens),
-                    title="Weekend: fix one issue",
-                    body="Your weekly quests reset Monday. Pick an issue from Codlingo and open a PR.",
-                    data={"click_action": "FLUTTER_NOTIFICATION_CLICK", "route": "/quests"},
-                )
-            return {"weekly_inspirations_sent": len(tokens)}
-            
-    return _run_async(_weekly_blast())

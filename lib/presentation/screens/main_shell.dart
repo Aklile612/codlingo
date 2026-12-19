@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../providers/auth_providers.dart';
 import '../../providers/quest_providers.dart';
-import '../widgets/app_nav_bar.dart';
+import '../../providers/settings_providers.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.child});
@@ -18,17 +17,19 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserver {
   static const _routes = ['/home', '/quests', '/leaderboard', '/profile'];
-  static const _items = [
-    NavItem('Home', Icons.home_rounded, AppColors.flame),
-    NavItem('Quests', Icons.flag_rounded, AppColors.xp),
-    NavItem('League', Icons.emoji_events_rounded, AppColors.pullRequest),
-    NavItem('Profile', Icons.person_rounded, AppColors.review),
-  ];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Ask for notification permission once, right after the first sign-in,
+      // so streak reminders work without a trip to Settings.
+      final auth = ref.read(authProvider);
+      if (auth.status == AuthStatus.authenticated && !auth.isDemo) {
+        ref.read(settingsProvider.notifier).askOnce();
+      }
+    });
   }
 
   @override
@@ -41,8 +42,7 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    final quests = ref.read(questsProvider);
-    final last = quests.lastSynced;
+    final last = ref.read(questsProvider).lastSynced;
     if (last == null || DateTime.now().difference(last) > const Duration(seconds: 45)) {
       ref.read(questsProvider.notifier).refresh();
     }
@@ -62,17 +62,43 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
     });
 
     final index = _indexFor(GoRouterState.of(context).uri.path);
-    final hasXpWaiting = ref.watch(questsProvider.select((s) => s.canClaim));
+    final xpWaiting = ref.watch(questsProvider.select((s) => s.canClaim));
 
     return Scaffold(
       body: widget.child,
-      bottomNavigationBar: AppNavBar(
-        items: _items,
-        currentIndex: index,
-        badgeIndex: hasXpWaiting ? 1 : null,
-        onTap: (i) {
-          if (i != index) context.go(_routes[i]);
-        },
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: Theme.of(context).dividerTheme.color!)),
+        ),
+        child: NavigationBar(
+          selectedIndex: index,
+          onDestinationSelected: (i) {
+            if (i != index) context.go(_routes[i]);
+          },
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Badge(isLabelVisible: xpWaiting, child: const Icon(Icons.flag_outlined)),
+              selectedIcon: Badge(isLabelVisible: xpWaiting, child: const Icon(Icons.flag_rounded)),
+              label: 'Quests',
+              tooltip: xpWaiting ? 'Quests, XP ready to collect' : 'Quests',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.leaderboard_outlined),
+              selectedIcon: Icon(Icons.leaderboard_rounded),
+              label: 'League',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

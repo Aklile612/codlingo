@@ -21,32 +21,21 @@ class AppConstants {
     defaultValue: 'http://10.251.67.76:8000/api/v1',
   );
 
-  // ── Gamification ──────────────────────────────────────────
+  // ── Game rules ────────────────────────────────────────────
   // XP and quest targets are decided by the backend (quest_catalog.py); the
   // app's local catalog mirrors it for offline display only.
-  static const int maxHearts = 5;
   static const int xpPerLevel = 100;
 
-  static const String leagueBronze = 'Bronze';
-  static const String leagueSilver = 'Silver';
-  static const String leagueGold = 'Gold';
-  static const String leagueDiamond = 'Diamond';
-
-  // League thresholds in total XP, matching backend/app/routers/leaderboard.py.
-  static const int silverXp = 500;
-  static const int goldXp = 2000;
-  static const int diamondXp = 5000;
-
-  // The backend sends the evening reminder at this UTC hour (celery_app.py).
-  static const int reminderHourUtc = 20;
+  // ── Reminders ─────────────────────────────────────────────
+  static const int defaultReminderMinutes = 20 * 60; // 8:00 PM local time
 
   // ── Local storage keys ────────────────────────────────────
   static const String keyGithubToken = 'github_token';
   static const String keyOAuthState = 'oauth_state';
   static const String keyCachedUser = 'cached_user';
-  static const String keyTrackingStart = 'tracking_start';
-  static const String keyNotificationsEnabled = 'notifications_enabled';
-  static const String keySeenOnboarding = 'seen_onboarding';
+  static const String keyRemindersEnabled = 'reminders_enabled';
+  static const String keyReminderMinutes = 'reminder_minutes';
+  static const String keyAskedNotifications = 'asked_notifications';
   static const String keySkippedIssues = 'skipped_issues';
   static const String keyStartedIssue = 'started_issue';
 }

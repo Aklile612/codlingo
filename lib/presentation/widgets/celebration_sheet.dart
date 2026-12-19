@@ -1,17 +1,15 @@
-import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_globals.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/quest_providers.dart';
-import 'chunky_button.dart';
-import 'quest_tile.dart';
+import 'buttons.dart';
 import 'octicons.dart';
+import 'quest_tile.dart';
 
-/// Collects every finished quest and celebrates what it paid.
+/// Collects every finished quest and shows what it paid.
 Future<void> collectXp(BuildContext context, WidgetRef ref) async {
   final outcome = await ref.read(questsProvider.notifier).claimAll();
   if (!context.mounted) return;
@@ -20,122 +18,77 @@ Future<void> collectXp(BuildContext context, WidgetRef ref) async {
     if (notice != null) AppGlobals.showMessage(notice);
     return;
   }
+  HapticFeedback.mediumImpact();
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
-    showDragHandle: false,
     builder: (_) => CelebrationSheet(outcome: outcome),
   );
 }
 
-class CelebrationSheet extends StatefulWidget {
+class CelebrationSheet extends StatelessWidget {
   const CelebrationSheet({super.key, required this.outcome});
 
   final ClaimOutcome outcome;
 
   @override
-  State<CelebrationSheet> createState() => _CelebrationSheetState();
-}
-
-class _CelebrationSheetState extends State<CelebrationSheet> {
-  late final ConfettiController _confetti = ConfettiController(
-    duration: const Duration(milliseconds: 900),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    HapticFeedback.heavyImpact();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (!MediaQuery.of(context).disableAnimations) _confetti.play();
-    });
-  }
-
-  @override
-  void dispose() {
-    _confetti.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final outcome = widget.outcome;
+    final c = context.colors;
+    final type = context.type;
+    final still = MediaQuery.of(context).disableAnimations;
+
     return SafeArea(
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 36, 24, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TweenAnimationBuilder<int>(
-                  tween: IntTween(begin: 0, end: outcome.xpEarned),
-                  duration: const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder:
-                      (context, value, _) => Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.bolt_rounded, color: AppColors.xp, size: 48),
-                          Text(
-                            '+$value XP',
-                            style: AppText.display.copyWith(color: AppColors.xp, fontSize: 48),
-                          ),
-                        ],
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  outcome.leveledUp ? 'Level ${outcome.level}. You leveled up.' : 'Collected.',
-                  style: AppText.title,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'That counts toward this week in the league.',
-                  style: AppText.caption,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                for (final quest in outcome.claimed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        Octicon(questGlyph(quest.type), size: 18, color: questColor(quest.type)),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(quest.title, style: AppText.bodyStrong)),
-                        Text(
-                          '+${quest.xpReward}',
-                          style: AppText.number.copyWith(color: AppColors.xp),
-                        ),
-                      ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TweenAnimationBuilder<int>(
+              tween: IntTween(begin: still ? outcome.xpEarned : 0, end: outcome.xpEarned),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder:
+                  (context, value, _) => Text(
+                    '+$value XP',
+                    textAlign: TextAlign.center,
+                    style: type.display.copyWith(
+                      fontSize: 44,
+                      color: c.accent,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                const SizedBox(height: 16),
-                ChunkyButton(label: 'Keep going', onPressed: () => Navigator.of(context).pop()),
-              ],
             ),
-          ),
-          ConfettiWidget(
-            confettiController: _confetti,
-            blastDirectionality: BlastDirectionality.explosive,
-            emissionFrequency: 0.06,
-            numberOfParticles: 22,
-            gravity: 0.3,
-            shouldLoop: false,
-            colors: const [
-              AppColors.xp,
-              AppColors.flame,
-              AppColors.commit,
-              AppColors.pullRequest,
-              AppColors.review,
-              AppColors.issue,
-            ],
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              outcome.leveledUp ? 'You reached level ${outcome.level}' : 'Collected',
+              style: type.title,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'It counts toward this week in the league.',
+              style: type.caption,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            for (final quest in outcome.claimed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Octicon(questGlyph(quest.type), size: 16, color: questColor(c, quest.type)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(quest.title, style: type.bodyStrong)),
+                    Text('+${quest.xpReward}', style: type.number.copyWith(color: c.textMuted)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            AppButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
       ),
     );
   }
