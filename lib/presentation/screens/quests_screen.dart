@@ -88,12 +88,7 @@ class QuestsScreen extends ConsumerWidget {
                         ),
               ),
               if (picks.started != null) ...[
-                StartedIssueCard(
-                  pick: picks.started!,
-                  startedAt: picks.startedAt,
-                  onOpenedPr: () => finishIssue(ref),
-                  onDrop: () => confirmDropIssue(context, ref),
-                ),
+                StartedIssueCard(pick: picks.started!, startedAt: picks.startedAt),
                 const SizedBox(height: 12),
               ],
               if (queue.isNotEmpty)

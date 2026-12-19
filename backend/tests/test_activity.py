@@ -97,6 +97,12 @@ class FakeGitHub:
 
     async def search_issues_raw(self, token, query, per_page=100):
         self.queries.append(query)
+        if "is:merged" in query:
+            return [
+                {"pull_request": {"merged_at": "2026-12-17T15:00:00Z"}},
+                {"pull_request": {"merged_at": "2026-12-11T15:00:00Z"}},  # last week
+                {"pull_request": {}},
+            ]
         if "linked:issue" in query:
             return [{"created_at": "2026-12-19T11:00:00Z"}]
         return [{"created_at": "2026-12-19T11:00:00Z"}, {"created_at": "2026-12-16T09:00:00Z"}]
@@ -135,9 +141,12 @@ def test_snapshot_counts_each_quest_from_the_right_window():
     assert progress["weekly_prs"] == 2
     assert progress["weekly_issues"] == 2  # linked PR + issue closed on the 15th
     assert progress["weekly_active_days"] == 4  # 15, 16, 18, 19
+    assert progress["weekly_merged_fix"] == 1  # merged on the 17th; last week's doesn't count
     assert snapshot.active_today
 
     assert all("octo" in query for query in github.queries)
+    merged_query = next(query for query in github.queries if "is:merged" in query)
+    assert "-user:octo" in merged_query  # merging a PR into your own repo doesn't count
 
 
 # ── Catalog ─────────────────────────────────────────────────

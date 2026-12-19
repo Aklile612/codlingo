@@ -21,6 +21,8 @@ String questGlyph(QuestType type) {
       return Octicons.codeReview;
     case QuestType.issueFix:
       return Octicons.issueClosed;
+    case QuestType.mergedFix:
+      return Octicons.gitMerge;
     case QuestType.activeDays:
       return Octicons.flame;
   }
@@ -51,6 +53,9 @@ Uri questActionUrl(
       return Uri.https('github.com', '/issues', {
         'q': 'is:open is:issue label:"good first issue" no:assignee',
       });
+    case QuestType.mergedFix:
+      // Your open pull requests, where the next merge will come from.
+      return Uri.https('github.com', '/pulls');
   }
 }
 
@@ -65,6 +70,9 @@ Color questColor(AppPalette c, QuestType type) {
       return c.review;
     case QuestType.issueFix:
       return c.issue;
+    case QuestType.mergedFix:
+      // The biggest reward on the board, so it gets the XP gold.
+      return c.xp;
     case QuestType.activeDays:
       return c.accent;
   }

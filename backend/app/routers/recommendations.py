@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.config import get_settings
 from app.core.dependencies import CurrentUser, DbSession
 from app.core.security import decrypt_token
 from app.schemas.recommendation import DeepRepoRecommendationResponse, RecommendationListResponse
@@ -36,30 +37,33 @@ async def get_recommendations(
         if cached:
             return RecommendationListResponse.model_validate(cached)
 
+    # The user's own repos give their topics, and their languages if we
+    # don't have them yet.
+    try:
+        repos = await github_service.fetch_user_repos(token, username)
+    except Exception:
+        repos = None
     if not current_user.top_languages:
-        # Ensure we have some data to work with
-        try:
-            repos = await github_service.fetch_user_repos(token, username)
-            langs = github_service.aggregate_languages(repos)
-            current_user.top_languages = langs
-            await db.commit()
-        except Exception:
+        if repos is None:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Could not reach GitHub API to fetch user profile",
             )
+        current_user.top_languages = github_service.aggregate_languages(repos)
+        await db.commit()
 
-    # Generate fresh recommendations. Stars only add candidates, so losing
-    # them shouldn't fail the whole request.
+    # Stars only add candidates, so losing them shouldn't fail the whole request.
     try:
         starred = await github_service.fetch_starred_repos(token)
     except Exception:
         starred = []
-    recs = await recommendation_service.generate_recommendations(
+    recs, profile = await recommendation_service.recommend(
         token=token,
         username=username,
         top_languages=current_user.top_languages,
+        user_repos=repos or [],
         starred_repos=starred,
+        max_results=get_settings().max_recommendations,
     )
 
     now = datetime.now(timezone.utc)
@@ -69,6 +73,7 @@ async def get_recommendations(
         total=len(recs),
         generated_at=now,
         expires_at=now + timedelta(hours=24),
+        contributor_level=profile.level.name,
         recommendations=recs,
     )
 

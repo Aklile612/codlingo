@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_providers.dart';
+import '../../providers/issue_providers.dart';
 import '../../providers/quest_providers.dart';
 import '../../providers/settings_providers.dart';
 
@@ -42,6 +43,8 @@ class _MainShellState extends ConsumerState<MainShell> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    // The user may have just opened, updated or merged a pull request.
+    if (ref.read(issuePicksProvider).started != null) ref.invalidate(issueTrackProvider);
     final last = ref.read(questsProvider).lastSynced;
     if (last == null || DateTime.now().difference(last) > const Duration(seconds: 45)) {
       ref.read(questsProvider.notifier).refresh();

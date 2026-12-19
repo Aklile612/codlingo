@@ -1,4 +1,4 @@
-enum QuestType { commit, pullRequest, codeReview, issueFix, activeDays }
+enum QuestType { commit, pullRequest, codeReview, issueFix, mergedFix, activeDays }
 
 enum QuestPeriod { daily, weekly }
 
@@ -146,6 +146,15 @@ class QuestEntity {
       description: 'Two issue fixes before the week resets on Monday.',
       xpReward: 150,
       targetCount: 2,
+    ),
+    QuestEntity(
+      id: 'weekly_merged_fix',
+      type: QuestType.mergedFix,
+      period: QuestPeriod.weekly,
+      difficulty: QuestDifficulty.hard,
+      title: 'Get a fix merged',
+      description: "Your fix for an issue in someone else's project gets merged.",
+      xpReward: 200,
     ),
   ];
 }
