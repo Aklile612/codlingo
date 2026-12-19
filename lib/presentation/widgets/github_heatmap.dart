@@ -1,333 +1,212 @@
-import 'dart:ui';
-import 'package:flutter/material.dart';
-import '../../core/theme/app_colors.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'dart:math' as math;
 
-class GithubHeatmap extends StatelessWidget {
-  final int totalContributions;
-  final List<DateTime> contributionDates;
-  final Map<String, int> contributionCounts;
-  
-  const GithubHeatmap({
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../domain/services/gamification_service.dart';
+import 'common.dart';
+
+/// The last year of contributions, laid out like the graph on a GitHub
+/// profile: one column per week, Sunday at the top.
+class GitHubHeatmap extends StatelessWidget {
+  const GitHubHeatmap({
     super.key,
-    required this.totalContributions,
-    this.contributionDates = const [],
-    this.contributionCounts = const {},
+    required this.counts,
+    this.weeks = 53,
+    this.cell = 12,
+    this.gap = 3,
+    this.showSummary = true,
   });
 
-  Color _getColorForIntensity(double intensity) {
-    if (intensity == 0.0) return AppColors.heatmapEmpty;
-    if (intensity <= 0.25) return AppColors.heatmapLevel1;
-    if (intensity <= 0.5) return AppColors.heatmapLevel2;
-    if (intensity <= 0.75) return AppColors.heatmapLevel3;
-    return AppColors.heatmapLevel4;
-  }
+  final Map<String, int> counts;
+  final int weeks;
+  final double cell;
+  final double gap;
+  final bool showSummary;
+
+  static const double _monthRow = 18;
+  static const double _dayColumn = 30;
 
   @override
   Widget build(BuildContext context) {
-    const int days = 7;
-    final Map<String, int> dateCounts = contributionCounts.isNotEmpty
-        ? contributionCounts
-        : <String, int>{
-            for (final d in contributionDates)
-              "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}": 1,
-          };
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Sunday of the current week, then back (weeks - 1) more.
+    final thisSunday = DateTime(today.year, today.month, today.day - (today.weekday % 7));
+    final start = DateTime(thisSunday.year, thisSunday.month, thisSunday.day - (weeks - 1) * 7);
 
-    final today = DateTime.now(); 
-    final todayString = "${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
-    DateTime startDate = DateTime(today.year, 1, 1);
-    
-    startDate = startDate.subtract(Duration(days: startDate.weekday % 7));
-    
-    final int daysDiff = today.difference(startDate).inDays;
-    final int weeks = (daysDiff / 7).ceil() + 1;
+    var total = 0;
+    var maxCount = 0;
+    for (var i = 0; i <= today.difference(start).inDays + 1; i++) {
+      final day = DateTime(start.year, start.month, start.day + i);
+      if (day.isAfter(today)) break;
+      final count = counts[GamificationService.dateKey(day)] ?? 0;
+      total += count;
+      maxCount = math.max(maxCount, count);
+    }
 
-    List<List<double>> chartData = List.generate(
-      weeks,
-      (col) => List.generate(
-        days,
-        (row) {
-          final currentDay = startDate.add(Duration(days: col * 7 + row));
-          final dateString = "${currentDay.year}-${currentDay.month.toString().padLeft(2, '0')}-${currentDay.day.toString().padLeft(2, '0')}";
-          
-          if (currentDay.isAfter(today) && dateString != todayString) return 0.0;
-          
-          final count = dateCounts[dateString] ?? 0;
-          if (count == 0) return 0.0;
-          if (count <= 2) return 0.25;
-          if (count <= 5) return 0.5;
-          if (count <= 10) return 0.75;
-          return 1.0;
-        },
-      ),
-    );
-    final List<String> allMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final List<String> monthLabels = allMonths.sublist(0, today.month);
-    
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.5),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.2),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  blurRadius: 20,
-                  spreadRadius: 5,
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final gridHeight = 7 * cell + 6 * gap;
+    final gridWidth = weeks * cell + (weeks - 1) * gap;
+
+    return Semantics(
+      label: '$total contributions in the last year',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: _dayColumn,
+                height: _monthRow + gridHeight,
+                child: Stack(
                   children: [
-                    Text(
-                      'Contributions',
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: 0.5,
+                    for (final row in const [1, 3, 5])
+                      Positioned(
+                        top: _monthRow + row * (cell + gap) - 1,
+                        left: 0,
+                        child: Text(
+                          // Rows run Sunday (0) to Saturday (6).
+                          const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][row],
+                          style: AppText.small.copyWith(fontSize: 10),
+                        ),
                       ),
-                    ),
-                    Text(
-                      '$totalContributions Total',
-                      style: GoogleFonts.firaCode(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                        shadows: [
-                          Shadow(
-                            color: AppColors.primary.withValues(alpha: 0.6),
-                            blurRadius: 10,
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                
-                SizedBox(
-                  height: 165, 
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: false, 
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const SizedBox(width: 32), 
-                            ...List.generate(monthLabels.length, (index) {
-                              return Container(
-                                width: 18.0 * 4.33, 
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Text(
-                                  monthLabels[index],
-                                  style: GoogleFonts.firaCode(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(right: 12, top: 2),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  _buildDayLabel('Mon'),
-                                  const SizedBox(height: 4),
-                                  _buildDayLabel(''),
-                                  const SizedBox(height: 4),
-                                  _buildDayLabel('Wed'),
-                                  const SizedBox(height: 4),
-                                  _buildDayLabel(''),
-                                  const SizedBox(height: 4),
-                                  _buildDayLabel('Fri'),
-                                  const SizedBox(height: 4),
-                                  _buildDayLabel(''),
-                                  const SizedBox(height: 4),
-                                  _buildDayLabel('Sun'),
-                                ],
-                              ),
-                            ),
-                            
-                            ...List.generate(weeks, (colIndex) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                                child: Column(
-                                  children: List.generate(days, (rowIndex) {
-                                    final currentDay = startDate.add(Duration(days: colIndex * 7 + rowIndex));
-                                    final dateString = "${currentDay.year}-${currentDay.month.toString().padLeft(2, '0')}-${currentDay.day.toString().padLeft(2, '0')}";
-                                    final isToday = dateString == todayString;
-                                    
-                                    final intensity = chartData[colIndex][rowIndex];
-                                    final bool hasActivity = intensity > 0.0;
-                                    
-                                    Widget square = Container(
-                                      width: 14,
-                                      height: 14,
-                                      margin: const EdgeInsets.only(bottom: 4),
-                                      decoration: BoxDecoration(
-                                        color: _getColorForIntensity(intensity),
-                                        borderRadius: BorderRadius.circular(3),
-                                        border: Border.all(
-                                          color: hasActivity 
-                                              ? AppColors.primary.withValues(alpha: 0.3) 
-                                              : (isToday ? AppColors.primary.withValues(alpha: 0.8) : Colors.transparent),
-                                          width: isToday && !hasActivity ? 1.5 : 0.5,
-                                        ),
-                                        boxShadow: hasActivity
-                                            ? [
-                                                BoxShadow(
-                                                  color: _getColorForIntensity(intensity).withValues(alpha: 0.7),
-                                                  blurRadius: intensity > 0.5 ? 8 : 4,
-                                                  spreadRadius: intensity > 0.5 ? 2 : 0,
-                                                )
-                                              ]
-                                            : null,
-                                      ),
-                                    );
-
-                                    // Add blinking effect for today
-                                    return isToday ? _BlinkingTodaySquare(child: square) : square;
-                                  }),
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
-                      ],
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: CustomPaint(
+                    size: Size(gridWidth, _monthRow + gridHeight),
+                    painter: _HeatmapPainter(
+                      counts: counts,
+                      start: start,
+                      today: today,
+                      weeks: weeks,
+                      cell: cell,
+                      gap: gap,
+                      maxCount: maxCount,
+                      topOffset: _monthRow,
+                      labelStyle: AppText.small.copyWith(fontSize: 10),
                     ),
                   ),
                 ),
-                
-                const SizedBox(height: 16),
-                
-                    
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Less',
-                      style: GoogleFonts.firaCode(
-                        fontSize: 10,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildLegendBox(AppColors.heatmapEmpty),
-                    const SizedBox(width: 4),
-                    _buildLegendBox(AppColors.heatmapLevel1),
-                    const SizedBox(width: 4),
-                    _buildLegendBox(AppColors.heatmapLevel2),
-                    const SizedBox(width: 4),
-                    _buildLegendBox(AppColors.heatmapLevel3),
-                    const SizedBox(width: 4),
-                    _buildLegendBox(AppColors.heatmapLevel4),
-                    const SizedBox(width: 8),
-                    Text(
-                      'More',
-                      style: GoogleFonts.firaCode(
-                        fontSize: 10,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+              ),
+            ],
+          ),
+          if (showSummary) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${formatCount(total)} contributions in the last year',
+                    style: AppText.caption,
+                  ),
                 ),
+                Text('Less', style: AppText.small.copyWith(fontSize: 10)),
+                const SizedBox(width: 4),
+                for (final color in AppColors.heatScale)
+                  Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(2.5),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Text('More', style: AppText.small.copyWith(fontSize: 10)),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDayLabel(String label) {
-    return SizedBox(
-      height: 14,
-      child: Text(
-        label,
-        style: GoogleFonts.firaCode(
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary.withValues(alpha: 0.7),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLegendBox(Color color) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(2),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _BlinkingTodaySquare extends StatefulWidget {
-  final Widget child;
+class _HeatmapPainter extends CustomPainter {
+  _HeatmapPainter({
+    required this.counts,
+    required this.start,
+    required this.today,
+    required this.weeks,
+    required this.cell,
+    required this.gap,
+    required this.maxCount,
+    required this.topOffset,
+    required this.labelStyle,
+  });
 
-  const _BlinkingTodaySquare({required this.child});
+  final Map<String, int> counts;
+  final DateTime start;
+  final DateTime today;
+  final int weeks;
+  final double cell;
+  final double gap;
+  final int maxCount;
+  final double topOffset;
+  final TextStyle labelStyle;
+
+  int _level(int count) {
+    if (count <= 0 || maxCount <= 0) return 0;
+    return (count / maxCount * 4).ceil().clamp(1, 4);
+  }
 
   @override
-  _BlinkingTodaySquareState createState() => _BlinkingTodaySquareState();
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    final radius = Radius.circular(cell * 0.22);
+    final monthFormat = DateFormat.MMM();
+    var lastMonth = -1;
+    var lastLabelRight = -100.0;
+
+    for (var week = 0; week < weeks; week++) {
+      final x = week * (cell + gap);
+      final weekStart = DateTime(start.year, start.month, start.day + week * 7);
+
+      // Label a column when a new month begins in it, if there's room.
+      if (weekStart.month != lastMonth) {
+        lastMonth = weekStart.month;
+        if (week > 0 || weekStart.day <= 7) {
+          final painter = TextPainter(
+            text: TextSpan(text: monthFormat.format(weekStart), style: labelStyle),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          if (x >= lastLabelRight + 4 && x + painter.width <= size.width) {
+            painter.paint(canvas, Offset(x, 0));
+            lastLabelRight = x + painter.width;
+          }
+        }
+      }
+
+      for (var weekday = 0; weekday < 7; weekday++) {
+        final day = DateTime(weekStart.year, weekStart.month, weekStart.day + weekday);
+        if (day.isAfter(today)) break;
+        final count = counts[GamificationService.dateKey(day)] ?? 0;
+        paint.color = AppColors.heatScale[_level(count)];
+        final rect = Rect.fromLTWH(x, topOffset + weekday * (cell + gap), cell, cell);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
+        if (day == today) {
+          final ring =
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.5
+                ..color = AppColors.textPrimary.withValues(alpha: 0.8);
+          canvas.drawRRect(RRect.fromRectAndRadius(rect.inflate(1), radius), ring);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeatmapPainter old) =>
+      old.counts != counts || old.today != today || old.maxCount != maxCount;
 }
-
-class _BlinkingTodaySquareState extends State<_BlinkingTodaySquare>
-  with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    )..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0.3, end: 1.0).animate(_controller);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _animation,
-      child: widget.child,
-    );
-  }
-}
-
