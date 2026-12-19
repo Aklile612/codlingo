@@ -1,123 +1,84 @@
 # Codlingo
 
-> **Duolingo, but instead of learning Spanish, you build the habit of shipping code every day.**
+Codlingo turns your real GitHub work into a daily game. Commits, pull requests, reviews and fixed issues fill in quests, quests pay XP, and XP ranks you in a weekly league. Contribute every day to keep your streak; miss a day and you lose a heart.
 
-Codlingo is a mobile habit-building app that applies Duolingo's addictive gamification mechanics to real GitHub contributions. Turn your daily coding into a game with streaks, XP, hearts, levels, and leagues.
+It also hands you something to work on. Every day it picks open, unassigned issues from projects in the languages you write. You start one, open a PR whose description says `Fixes owner/repo#123`, and the "Fix an issue" quest fills in once GitHub links the PR.
 
-## Features
+## How progress is measured
 
-- **Daily Streaks** — Track consecutive days of GitHub activity
-- **XP & Levels** — Earn XP for commits, PRs, reviews, and issues
-- **Hearts/Lives** — Lose hearts if you miss a day
-- **Daily Quests** — "Make 1 commit", "Open 1 PR", etc.
-- **Leaderboards** — Compete with devs worldwide
-- **Contribution Heatmap** — GitHub-style activity calendar
-- **Premium Dark UI** — Duolingo-inspired design
+Nothing is self-reported. The backend reads GitHub for each user:
 
-## Architecture
+| Quest | Where the count comes from |
+| --- | --- |
+| Push a commit | Push events, plus commit search for public repos |
+| Open a pull request | Search for PRs you authored (`type:pr author:<you>`) |
+| Review a pull request | `PullRequestReviewEvent` in your events feed |
+| Fix an issue | PRs with a linked issue (`linked:issue`), plus issues you closed |
+| Ship on 5 days | Your contribution calendar |
+
+Days and weeks follow the phone's time zone (the app sends its UTC offset). XP is paid when you tap Collect. Each quest can be claimed once per day or week; the database enforces that with a unique constraint, so a double tap or a retry can't pay twice. The quest list, XP and targets live in `backend/app/services/quest_catalog.py`.
+
+Streaks, hearts and levels are worked out from the contribution calendar, so they always agree with your GitHub profile. A level is 100 XP. Leagues go by total XP: Silver at 500, Gold at 2,000, Diamond at 5,000.
+
+## Layout
 
 ```
-lib/
-├── core/
-│   ├── constants/       # App constants, API keys
-│   ├── router/          # GoRouter configuration
-│   └── theme/           # Colors, theme, typography
-├── data/
-│   └── services/        # GitHub API service
-├── domain/
-│   ├── entities/        # User, Quest, LeagueEntry
-│   └── services/        # Gamification logic
-├── presentation/
-│   ├── screens/         # All app screens
-│   └── widgets/         # Reusable UI components
-└── providers/           # Riverpod state management
+lib/                      Flutter app (Android)
+  core/                   theme, router, constants
+  data/services/          GitHub, backend and push clients
+  domain/                 entities and game rules (pure Dart, unit tested)
+  presentation/           screens and widgets
+  providers/              Riverpod state
+backend/                  FastAPI + PostgreSQL + Redis + Celery
+  app/services/           GitHub client, activity measurement, quests, recommendations
+  alembic/                database migrations
+  tests/                  pytest suite
 ```
 
-**Stack**: Flutter + Riverpod + GoRouter + Dio + Firebase
+## Running the backend
 
-## Getting Started
+1. Create a GitHub OAuth app at https://github.com/settings/developers with the callback URL `codlingo://callback`.
+2. Copy `backend/.env.example` to `backend/.env` and fill it in. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` come from step 1. Generate `ENCRYPTION_KEY` with the command in the example file.
+3. Start everything and apply the migrations:
 
-### Prerequisites
-
-1. **Install Flutter SDK** (3.29+):
    ```bash
-   # Download from https://docs.flutter.dev/get-started/install/linux/android
-   # Or use snap:
-   sudo snap install flutter --classic
-   
-   # Verify installation
-   flutter doctor
+   cd backend
+   docker compose up -d
+   docker compose exec api alembic upgrade head
    ```
 
-2. **Install Android SDK** (if not using Android Studio):
-   ```bash
-   # Install Android Studio or standalone SDK
-   # Accept licenses:
-   flutter doctor --android-licenses
-   ```
+The API listens on port 8000. Push notifications need a Firebase service account key at `backend/firebase-adminsdk.json`; without it the API runs and simply doesn't send reminders.
 
-### Setup
+The client secret only lives on the server. The app sends the OAuth code to `POST /api/v1/auth/github/exchange` and the backend swaps it for a token.
 
-1. **Clone and enter the project:**
-   ```bash
-   cd /home/aklile/Documents/codlingo
-   ```
+## Running the app
 
-2. **Create required Flutter scaffolding:**
-   ```bash
-   flutter create . --org com.codlingo --project-name codlingo
-   ```
-   > This generates android/, ios/, web/, test/ folders and other platform files.
-   > Your existing lib/ and pubspec.yaml will be preserved.
+Flutter 3.29 or newer is required.
 
-3. **Install dependencies:**
-   ```bash
-   flutter pub get
-   ```
+```bash
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://<your-computer's-LAN-IP>:8000/api/v1
+```
 
-4. **Create asset directories:**
-   ```bash
-   mkdir -p assets/images assets/animations assets/icons assets/fonts
-   ```
+If you use your own OAuth app, also pass `--dart-define=GITHUB_CLIENT_ID=<its client ID>`. Your phone and the computer running the backend must be on the same network.
 
-5. **Run on your Android phone:**
-   ```bash
-   # Connect your phone via USB with USB debugging enabled
-   # Check it's detected:
-   flutter devices
-   
-   # Run the app:
-   flutter run
-   ```
+To look around without an account, tap "Look around with sample data" on the sign-in screen. Sample mode uses generated data and sends nothing to GitHub or the backend.
 
-### GitHub OAuth Setup (for real GitHub integration)
+Push notifications use `android/app/google-services.json`. Its package name must match `applicationId` in `android/app/build.gradle.kts` (currently `com.example.codlingo`).
 
-1. Go to [GitHub Developer Settings](https://github.com/settings/developers)
-2. Create a new OAuth App
-   - Application name: `Codlingo`
-   - Homepage URL: `https://codlingo.dev`
-   - Authorization callback URL: `codlingo://callback`
-3. Copy Client ID and Client Secret
-4. Update `lib/core/constants/app_constants.dart` with your credentials
+## Tests
 
-### Firebase Setup (optional for MVP)
+```bash
+cd backend && pytest -q    # quest claims, streaks, time zones, recommendations, leaderboard SQL
+flutter test               # game rules and parsing in lib/domain
+```
 
-1. Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com)
-2. Add Android app with package name `com.codlingo.codlingo`
-3. Download `google-services.json` to `android/app/`
-4. Follow [FlutterFire setup](https://firebase.flutter.dev/docs/overview)
+The backend tests run against in-memory SQLite, so they need no database or network.
 
-## 📱 Demo Mode
+## Security note
 
-The app includes a **demo mode** that works without GitHub OAuth. Just tap "Continue with GitHub" on the login screen to see the full app with sample data.
-
-## 🎨 Design
-
-- **Dark theme** with Duolingo-inspired color palette
-- Primary green (#58CC02), XP blue (#1CB0F6), streak orange (#FF9600), heart red (#FF4B4B)
-- Glassmorphism effects, gradients, and micro-animations
-- Inter font family for premium typography
+Earlier versions kept the GitHub client secret in `lib/core/constants/app_constants.dart`, and it is still in the git history. Generate a new secret for the OAuth app on GitHub, put it in `backend/.env`, and delete the old one.
 
 ## License
 
-MIT License
+MIT. The commit, pull request, review and issue icons are GitHub's [Octicons](https://github.com/primer/octicons), also MIT licensed.
