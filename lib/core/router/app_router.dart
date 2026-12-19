@@ -5,12 +5,11 @@ import '../../presentation/screens/home_screen.dart';
 import '../../presentation/screens/leaderboard_screen.dart';
 import '../../presentation/screens/login_screen.dart';
 import '../../presentation/screens/main_shell.dart';
-import '../../presentation/screens/onboarding_screen.dart';
 import '../../presentation/screens/profile_screen.dart';
 import '../../presentation/screens/quests_screen.dart';
 import '../../presentation/screens/settings_screen.dart';
 import '../../presentation/screens/splash_screen.dart';
-import '../../presentation/widgets/chunky_button.dart';
+import '../../presentation/widgets/buttons.dart';
 import '../theme/app_theme.dart';
 
 class AppRouter {
@@ -25,7 +24,6 @@ class AppRouter {
 
   static const _knownPaths = {
     '/splash',
-    '/onboarding',
     '/login',
     '/home',
     '/quests',
@@ -51,7 +49,6 @@ class AppRouter {
     },
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
-      GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
@@ -90,11 +87,14 @@ class AppRouter {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("That page doesn't exist.", style: AppText.title),
+                  Text("That page doesn't exist.", style: context.type.title),
                   const SizedBox(height: 8),
-                  Text('The link may be from an older version of Codlingo.', style: AppText.body),
+                  Text(
+                    'The link may be from an older version of Codlingo.',
+                    style: context.type.body,
+                  ),
                   const SizedBox(height: 24),
-                  ChunkyButton(label: 'Go home', onPressed: () => context.go('/splash')),
+                  AppButton(label: 'Go home', onPressed: () => context.go('/splash')),
                 ],
               ),
             ),
@@ -102,9 +102,10 @@ class AppRouter {
         ),
   );
 
-  /// Opens a route that came from outside, such as a push notification.
+  /// Opens a route that came from outside, such as a tapped notification.
   static void open(String route) {
-    final path = Uri.tryParse(route)?.path ?? '';
-    if (_knownPaths.contains(path)) router.go(route);
+    if (isKnown(route)) router.go(route);
   }
+
+  static bool isKnown(String route) => _knownPaths.contains(Uri.tryParse(route)?.path ?? '');
 }

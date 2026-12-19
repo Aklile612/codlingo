@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_providers.dart';
 import '../widgets/brand_mark.dart';
-import '../widgets/chunky_button.dart';
+import '../widgets/buttons.dart';
+import '../widgets/common.dart';
 import '../widgets/octicons.dart';
+import '../widgets/streak_ring.dart';
 
 class LoginScreen extends ConsumerWidget {
   const LoginScreen({super.key});
@@ -18,6 +19,8 @@ class LoginScreen extends ConsumerWidget {
       if (next.status == AuthStatus.authenticated) context.go('/home');
     });
 
+    final c = context.colors;
+    final type = context.type;
     final auth = ref.watch(authProvider);
     final notifier = ref.read(authProvider.notifier);
     final waiting = auth.status == AuthStatus.waitingForGitHub;
@@ -28,54 +31,65 @@ class LoginScreen extends ConsumerWidget {
         child: LayoutBuilder(
           builder:
               (context, constraints) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 44),
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
                   child: IntrinsicHeight(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Row(
-                          children: [
-                            BrandMark(size: 44),
-                            SizedBox(width: 12),
-                            Wordmark(fontSize: 26),
-                          ],
-                        ),
+                        const Row(children: [BrandMark(size: 34), SizedBox(width: 10), Wordmark()]),
                         const Spacer(),
-                        Text(
-                          finishing
-                              ? 'Setting up your streak…'
-                              : 'Sign in with GitHub to start your streak.',
-                          style: AppText.display,
+                        const SizedBox(height: 24),
+                        const Center(
+                          child: ExcludeSemantics(
+                            child: RingDial(
+                              value: 0.62,
+                              number: '12',
+                              label: 'day streak',
+                              size: 200,
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 36),
+                        Text(
+                          finishing ? 'Setting up your streak' : 'Ship something\nevery day',
+                          style: type.display.copyWith(fontSize: 32),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           finishing
                               ? 'Reading your contribution graph and finding issues for you.'
-                              : 'Codlingo counts the commits, pull requests, reviews and fixed '
-                                  'issues you already make, and turns them into XP, streaks and '
-                                  'a weekly league.',
-                          style: AppText.body.copyWith(fontSize: 16),
+                              : 'Your commits, pull requests and reviews keep a daily streak '
+                                  'going. Codlingo also finds open issues you can fix next.',
+                          style: type.body.copyWith(fontSize: 16),
+                          textAlign: TextAlign.center,
                         ),
                         if (auth.errorMessage != null && !waiting && !finishing) ...[
                           const SizedBox(height: 20),
-                          _ErrorBox(message: auth.errorMessage!),
+                          InfoBanner(
+                            message: auth.errorMessage!,
+                            icon: Icons.error_outline_rounded,
+                            isError: true,
+                          ),
                         ],
                         const Spacer(),
                         const SizedBox(height: 32),
                         if (waiting) ...[
                           Text(
-                            'Finish signing in on GitHub. You come straight back here when you approve.',
-                            style: AppText.caption,
+                            'Approve Codlingo on GitHub and you come straight back here.',
+                            style: type.caption.copyWith(fontSize: 14),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 14),
-                          const ChunkyButton(
+                          const AppButton(
                             label: 'Waiting for GitHub',
+                            tone: ButtonTone.inverse,
                             onPressed: null,
                             isLoading: true,
                           ),
+                          const SizedBox(height: 4),
                           Center(
                             child: TextButton(
                               onPressed: notifier.cancelSignIn,
@@ -83,31 +97,28 @@ class LoginScreen extends ConsumerWidget {
                             ),
                           ),
                         ] else ...[
-                          ChunkyButton(
+                          AppButton(
                             label: 'Continue with GitHub',
-                            color: AppColors.textPrimary,
-                            foreground: AppColors.ink,
-                            leading: const Octicon(
-                              Octicons.markGithub,
-                              size: 22,
-                              color: AppColors.ink,
-                            ),
+                            tone: ButtonTone.inverse,
+                            leading: Octicon(Octicons.markGithub, size: 20, color: c.background),
                             isLoading: finishing,
                             onPressed: finishing ? null : notifier.signInWithGitHub,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           Center(
                             child: TextButton(
                               // The listener above moves on to Home.
                               onPressed: finishing ? null : notifier.loginAsDemo,
-                              child: const Text('Look around with sample data'),
+                              style: TextButton.styleFrom(foregroundColor: c.textSecondary),
+                              child: const Text('Try it with sample data'),
                             ),
                           ),
                         ],
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         Text(
-                          'Read-only. Codlingo never pushes, comments or opens anything for you.',
-                          style: AppText.small,
+                          'Codlingo only reads from GitHub. It never pushes, comments or opens '
+                          'anything for you.',
+                          style: type.caption.copyWith(fontWeight: FontWeight.w500),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -116,35 +127,6 @@ class LoginScreen extends ConsumerWidget {
                 ),
               ),
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorBox extends StatelessWidget {
-  const _ErrorBox({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.heart.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.heart.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.error_outline_rounded, color: AppColors.heart, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(message, style: AppText.caption.copyWith(color: AppColors.textPrimary)),
-          ),
-        ],
       ),
     );
   }

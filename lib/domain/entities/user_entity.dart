@@ -10,20 +10,13 @@ class UserEntity {
   final int level;
   final int currentStreak;
   final int longestStreak;
-  final int hearts;
-  final int maxHearts;
-  final int streakFreezes;
   final int totalContributions;
   final int totalCommits;
   final int totalPRs;
   final int totalIssues;
   final int totalReviews;
-  final String leagueTier;
   final int weeklyXp;
   final DateTime? lastActiveDate;
-
-  /// When Codlingo started tracking this user; hearts are counted from here.
-  final DateTime createdAt;
 
   /// Contributions per day for the last year, keyed `YYYY-MM-DD`.
   final Map<String, int> contributionCounts;
@@ -31,7 +24,6 @@ class UserEntity {
   const UserEntity({
     required this.id,
     required this.githubUsername,
-    required this.createdAt,
     this.displayName = '',
     this.avatarUrl = '',
     this.email = '',
@@ -39,15 +31,11 @@ class UserEntity {
     this.level = 1,
     this.currentStreak = 0,
     this.longestStreak = 0,
-    this.hearts = AppConstants.maxHearts,
-    this.maxHearts = AppConstants.maxHearts,
-    this.streakFreezes = 0,
     this.totalContributions = 0,
     this.totalCommits = 0,
     this.totalPRs = 0,
     this.totalIssues = 0,
     this.totalReviews = 0,
-    this.leagueTier = AppConstants.leagueBronze,
     this.weeklyXp = 0,
     this.lastActiveDate,
     this.contributionCounts = const {},
@@ -59,46 +47,25 @@ class UserEntity {
   int get xpToNextLevel => AppConstants.xpPerLevel - xpIntoLevel;
   double get levelProgress => xpIntoLevel / AppConstants.xpPerLevel;
 
-  bool get hasFullHearts => hearts >= maxHearts;
-  bool get isStreakActive => currentStreak > 0;
-
-  UserEntity copyWith({
-    String? displayName,
-    String? avatarUrl,
-    int? xp,
-    int? level,
-    int? currentStreak,
-    int? longestStreak,
-    int? hearts,
-    int? streakFreezes,
-    String? leagueTier,
-    int? weeklyXp,
-    DateTime? lastActiveDate,
-    Map<String, int>? contributionCounts,
-  }) {
+  UserEntity copyWith({int? xp, int? level, int? weeklyXp}) {
     return UserEntity(
       id: id,
       githubUsername: githubUsername,
-      displayName: displayName ?? this.displayName,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
+      displayName: displayName,
+      avatarUrl: avatarUrl,
       email: email,
       xp: xp ?? this.xp,
       level: level ?? this.level,
-      currentStreak: currentStreak ?? this.currentStreak,
-      longestStreak: longestStreak ?? this.longestStreak,
-      hearts: hearts ?? this.hearts,
-      maxHearts: maxHearts,
-      streakFreezes: streakFreezes ?? this.streakFreezes,
+      currentStreak: currentStreak,
+      longestStreak: longestStreak,
       totalContributions: totalContributions,
       totalCommits: totalCommits,
       totalPRs: totalPRs,
       totalIssues: totalIssues,
       totalReviews: totalReviews,
-      leagueTier: leagueTier ?? this.leagueTier,
       weeklyXp: weeklyXp ?? this.weeklyXp,
-      lastActiveDate: lastActiveDate ?? this.lastActiveDate,
-      createdAt: createdAt,
-      contributionCounts: contributionCounts ?? this.contributionCounts,
+      lastActiveDate: lastActiveDate,
+      contributionCounts: contributionCounts,
     );
   }
 
@@ -113,18 +80,13 @@ class UserEntity {
       'level': level,
       'currentStreak': currentStreak,
       'longestStreak': longestStreak,
-      'hearts': hearts,
-      'maxHearts': maxHearts,
-      'streakFreezes': streakFreezes,
       'totalContributions': totalContributions,
       'totalCommits': totalCommits,
       'totalPRs': totalPRs,
       'totalIssues': totalIssues,
       'totalReviews': totalReviews,
-      'leagueTier': leagueTier,
       'weeklyXp': weeklyXp,
       'lastActiveDate': lastActiveDate?.toIso8601String(),
-      'createdAt': createdAt.toIso8601String(),
       'contributionCounts': contributionCounts,
     };
   }
@@ -150,18 +112,13 @@ class UserEntity {
       level: asInt(map['level'], 1),
       currentStreak: asInt(map['currentStreak'], 0),
       longestStreak: asInt(map['longestStreak'], 0),
-      hearts: asInt(map['hearts'], AppConstants.maxHearts),
-      maxHearts: asInt(map['maxHearts'], AppConstants.maxHearts),
-      streakFreezes: asInt(map['streakFreezes'], 0),
       totalContributions: asInt(map['totalContributions'], 0),
       totalCommits: asInt(map['totalCommits'], 0),
       totalPRs: asInt(map['totalPRs'], 0),
       totalIssues: asInt(map['totalIssues'], 0),
       totalReviews: asInt(map['totalReviews'], 0),
-      leagueTier: (map['leagueTier'] ?? AppConstants.leagueBronze).toString(),
       weeklyXp: asInt(map['weeklyXp'], 0),
       lastActiveDate: DateTime.tryParse('${map['lastActiveDate']}'),
-      createdAt: DateTime.tryParse('${map['createdAt']}') ?? DateTime.now(),
       contributionCounts: counts,
     );
   }

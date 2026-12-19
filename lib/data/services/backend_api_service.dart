@@ -57,14 +57,6 @@ class BackendApiService {
     return _map(response.data);
   }
 
-  Future<void> uploadDeviceToken(String fcmToken) async {
-    await _dio.post('/sync/device-token', data: {'fcm_token': fcmToken});
-  }
-
-  Future<void> unregisterDeviceToken() async {
-    await _dio.delete('/sync/device-token');
-  }
-
   // ── Quests ──────────────────────────────────────────────
 
   Future<Map<String, dynamic>> fetchQuestBoard() async {

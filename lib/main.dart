@@ -1,38 +1,22 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/app_globals.dart';
 import 'core/router/app_router.dart';
-import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
-import 'firebase_options.dart';
+import 'data/services/notification_service.dart';
+import 'presentation/widgets/reminder_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Push notifications need Firebase, but nothing else does: if it fails to
-  // start, the app still runs without reminders.
-  try {
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    }
-  } catch (error) {
-    debugPrint('Firebase unavailable, push notifications are off: $error');
-  }
+  final notifications = NotificationService.instance;
+  notifications.onOpenRoute = AppRouter.open;
+  await notifications.init();
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: AppColors.ink,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-
-  AppGlobals.openRoute = AppRouter.open;
 
   runApp(const ProviderScope(child: CodlingoApp()));
 }
@@ -45,11 +29,23 @@ class CodlingoApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'Codlingo',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.dark,
       themeMode: ThemeMode.dark,
       scaffoldMessengerKey: AppGlobals.messengerKey,
       routerConfig: AppRouter.router,
+      builder: (context, child) {
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: Brightness.light,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: ReminderSync(child: child ?? const SizedBox.shrink()),
+        );
+      },
     );
   }
 }

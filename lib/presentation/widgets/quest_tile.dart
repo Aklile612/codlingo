@@ -11,21 +11,6 @@ import 'common.dart';
 import 'octicons.dart';
 import 'xp_progress_bar.dart';
 
-Color questColor(QuestType type) {
-  switch (type) {
-    case QuestType.commit:
-      return AppColors.commit;
-    case QuestType.pullRequest:
-      return AppColors.pullRequest;
-    case QuestType.codeReview:
-      return AppColors.review;
-    case QuestType.issueFix:
-      return AppColors.issue;
-    case QuestType.activeDays:
-      return AppColors.flame;
-  }
-}
-
 String questGlyph(QuestType type) {
   switch (type) {
     case QuestType.commit:
@@ -69,91 +54,105 @@ Uri questActionUrl(
   }
 }
 
-class QuestTile extends StatelessWidget {
-  const QuestTile({super.key, required this.quest, this.onTap});
+/// GitHub's colour for each kind of work.
+Color questColor(AppPalette c, QuestType type) {
+  switch (type) {
+    case QuestType.commit:
+      return c.commit;
+    case QuestType.pullRequest:
+      return c.pullRequest;
+    case QuestType.codeReview:
+      return c.review;
+    case QuestType.issueFix:
+      return c.issue;
+    case QuestType.activeDays:
+      return c.accent;
+  }
+}
+
+/// One quest, as a row inside a [CardList].
+class QuestRow extends StatelessWidget {
+  const QuestRow({super.key, required this.quest, this.onTap, this.showDescription = false});
 
   final QuestEntity quest;
   final VoidCallback? onTap;
+  final bool showDescription;
 
   @override
   Widget build(BuildContext context) {
-    final color = questColor(quest.type);
+    final c = context.colors;
+    final type = context.type;
+    final color = questColor(c, quest.type);
     final done = quest.isCompleted;
+    final multi = quest.targetCount > 1;
+    final count = quest.currentCount.clamp(0, quest.targetCount);
     final status =
         quest.isClaimed
             ? 'collected'
             : done
             ? 'done, ready to collect'
-            : '${quest.currentCount} of ${quest.targetCount}';
+            : '$count of ${quest.targetCount}';
 
     return Semantics(
       button: onTap != null,
       label: '${quest.title}, ${quest.xpReward} XP, $status',
       excludeSemantics: true,
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: quest.isClaimable ? AppColors.xp : AppColors.line,
-            width: quest.isClaimable ? 2 : 1.5,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: done ? color : color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child:
-                      done
-                          ? const Icon(Icons.check_rounded, color: AppColors.ink, size: 26)
-                          : Octicon(questGlyph(quest.type), size: 22, color: color),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: done ? color : color.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(quest.title, style: AppText.bodyStrong),
-                      const SizedBox(height: 2),
-                      Text(
-                        quest.description,
-                        style: AppText.caption,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                alignment: Alignment.center,
+                child:
+                    done
+                        ? Icon(Icons.check_rounded, size: 22, color: c.background)
+                        : Octicon(questGlyph(quest.type), size: 17, color: color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      quest.title,
+                      style: type.bodyStrong.copyWith(
+                        color: quest.isClaimed ? c.textMuted : c.text,
                       ),
-                      const SizedBox(height: 10),
+                    ),
+                    if (multi && !done) ...[
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
-                            child: ProgressTrack(value: quest.progress, color: color, height: 8),
+                            child: ProgressTrack(value: quest.progress, color: color, height: 6),
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            '${quest.currentCount.clamp(0, quest.targetCount)}/${quest.targetCount}',
-                            style: AppText.small.copyWith(
-                              color: done ? color : AppColors.textMuted,
-                            ),
-                          ),
+                          Text('$count/${quest.targetCount}', style: type.label),
                         ],
                       ),
+                    ] else if (showDescription) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        quest.description,
+                        style: type.caption.copyWith(fontWeight: FontWeight.w500),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                _Reward(quest: quest),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              _Reward(quest: quest),
+            ],
           ),
         ),
       ),
@@ -168,48 +167,40 @@ class _Reward extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (quest.isClaimed) {
-      return Column(
-        children: [
-          const Icon(Icons.bolt_rounded, color: AppColors.textMuted, size: 20),
-          Text('+${quest.xpReward}', style: AppText.small),
-        ],
+    final c = context.colors;
+    final type = context.type;
+    if (quest.isClaimable) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: c.accent.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          '+${quest.xpReward} XP',
+          style: type.label.copyWith(color: c.accent, fontSize: 13),
+        ),
       );
     }
-    final ready = quest.isClaimable;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: ready ? AppColors.xp : AppColors.xp.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.bolt_rounded, size: 16, color: ready ? AppColors.ink : AppColors.xp),
-          Text(
-            '${quest.xpReward}',
-            style: AppText.number.copyWith(
-              fontSize: 14,
-              color: ready ? AppColors.ink : AppColors.xp,
-            ),
-          ),
-        ],
-      ),
+    return Text(
+      quest.isClaimed ? 'Collected' : '${quest.xpReward} XP',
+      style: type.label.copyWith(fontSize: 13),
     );
   }
 }
 
-/// A quest tile that opens the GitHub page where you'd do the quest.
+/// A quest row that opens the GitHub page where you'd do the quest.
 class QuestLink extends ConsumerWidget {
-  const QuestLink({super.key, required this.quest});
+  const QuestLink({super.key, required this.quest, this.showDescription = false});
 
   final QuestEntity quest;
+  final bool showDescription;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return QuestTile(
+    return QuestRow(
       quest: quest,
+      showDescription: showDescription,
       onTap: () {
         final user = ref.read(currentUserProvider);
         final picks = ref.read(issuePicksProvider);
@@ -222,6 +213,22 @@ class QuestLink extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// A group of quests in one card.
+class QuestList extends StatelessWidget {
+  const QuestList({super.key, required this.quests, this.showDescription = false});
+
+  final List<QuestEntity> quests;
+  final bool showDescription;
+
+  @override
+  Widget build(BuildContext context) {
+    return CardList(
+      dividerIndent: 68,
+      children: [for (final q in quests) QuestLink(quest: q, showDescription: showDescription)],
     );
   }
 }

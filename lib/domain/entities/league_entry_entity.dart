@@ -4,7 +4,6 @@ class LeagueEntryEntity {
   final String avatarUrl;
   final int weeklyXp;
   final int rank;
-  final String leagueTier;
   final int currentStreak;
 
   const LeagueEntryEntity({
@@ -13,7 +12,6 @@ class LeagueEntryEntity {
     this.avatarUrl = '',
     this.weeklyXp = 0,
     this.rank = 0,
-    this.leagueTier = 'Bronze',
     this.currentStreak = 0,
   });
 
@@ -24,7 +22,6 @@ class LeagueEntryEntity {
       'avatarUrl': avatarUrl,
       'weeklyXp': weeklyXp,
       'rank': rank,
-      'leagueTier': leagueTier,
       'currentStreak': currentStreak,
     };
   }
@@ -43,7 +40,6 @@ class LeagueEntryEntity {
       avatarUrl: (map['avatarUrl'] ?? map['avatar_url'] ?? '').toString(),
       weeklyXp: parseInt(map['weeklyXp'] ?? map['weekly_xp'] ?? map['xp']),
       rank: parseInt(map['rank']),
-      leagueTier: (map['leagueTier'] ?? map['league_tier'] ?? 'Bronze').toString(),
       currentStreak: parseInt(map['currentStreak'] ?? map['current_streak']),
     );
   }

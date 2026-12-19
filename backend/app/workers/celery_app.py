@@ -37,12 +37,4 @@ celery_app.conf.beat_schedule = {
         "task": "app.workers.tasks.refresh_all_recommendations",
         "schedule": crontab(hour=4, minute=0),  # Every day at 04:00 UTC
     },
-    "notify-streaks-daily": {
-        "task": "app.workers.tasks.check_streaks_and_notify_daily",
-        "schedule": crontab(hour=20, minute=0),  
-    },
-    "notify-weekly-weekend-challenge": {
-        "task": "app.workers.tasks.send_weekly_encouragement",
-        "schedule": crontab(day_of_week=5, hour=16, minute=0),  
-    },
 }

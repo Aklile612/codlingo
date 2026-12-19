@@ -2,3 +2,5 @@
 venv
 
 firebase-adminsdk.json
+# Celery beat runtime state
+celerybeat-schedule*

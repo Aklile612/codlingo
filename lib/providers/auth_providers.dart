@@ -10,25 +10,18 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/app_globals.dart';
 import '../core/constants/app_constants.dart';
 import '../data/services/backend_api_service.dart';
 import '../data/services/github_api_service.dart';
-import '../data/services/push_notification_service.dart';
+import '../data/services/notification_service.dart';
 import '../domain/entities/user_entity.dart';
 import '../domain/services/gamification_service.dart';
 
-final githubApiServiceProvider = Provider<GitHubApiService>((ref) {
-  return GitHubApiService();
-});
+final githubApiServiceProvider = Provider<GitHubApiService>((ref) => GitHubApiService());
 
-final backendApiServiceProvider = Provider<BackendApiService>((ref) {
-  return BackendApiService();
-});
+final backendApiServiceProvider = Provider<BackendApiService>((ref) => BackendApiService());
 
-final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
-  return const FlutterSecureStorage();
-});
+final secureStorageProvider = Provider<FlutterSecureStorage>((ref) => const FlutterSecureStorage());
 
 enum AuthStatus { initial, unauthenticated, waitingForGitHub, loading, authenticated, error }
 
@@ -51,7 +44,6 @@ class AuthState {
   });
 
   bool get isDemo => accessToken == AuthNotifier.demoToken;
-  bool get isBusy => status == AuthStatus.loading || status == AuthStatus.waitingForGitHub;
 
   AuthState withUser(UserEntity user) => AuthState(
     status: status,
@@ -68,21 +60,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   static const String demoToken = 'demo_token';
+  static const _expiredMessage = 'Your GitHub sign-in expired. Sign in again to keep your streak.';
 
   final GitHubApiService _github;
   final BackendApiService _backend;
   final FlutterSecureStorage _storage;
 
   StreamSubscription<Uri>? _linkSubscription;
-  StreamSubscription<String>? _pushTokenSubscription;
-  PushNotificationService? _push;
   bool _exchangingCode = false;
 
   @override
   void dispose() {
     _linkSubscription?.cancel();
-    _pushTokenSubscription?.cancel();
-    _push?.dispose();
     super.dispose();
   }
 
@@ -100,14 +89,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final user = await _loadUser(token);
       state = AuthState(status: AuthStatus.authenticated, user: user, accessToken: token);
-      unawaited(_registerPushIfEnabled());
     } catch (error) {
       if (_isUnauthorized(error)) {
         await _clearSession();
-        state = const AuthState(
-          status: AuthStatus.unauthenticated,
-          errorMessage: 'Your GitHub sign-in expired. Sign in again to keep your streak synced.',
-        );
+        state = const AuthState(status: AuthStatus.unauthenticated, errorMessage: _expiredMessage);
         return;
       }
       final cached = await _readCachedUser();
@@ -138,11 +123,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final user = await _loadUser(token, keepWeeklyXp: state.user?.weeklyXp);
       state = AuthState(status: AuthStatus.authenticated, user: user, accessToken: token);
     } catch (error) {
-      if (_isUnauthorized(error)) {
-        await logout(
-          message: 'Your GitHub sign-in expired. Sign in again to keep your streak synced.',
-        );
-      }
+      if (_isUnauthorized(error)) await logout(message: _expiredMessage);
       // Otherwise keep what we have; the caller shows its own notice.
     }
   }
@@ -212,8 +193,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (expected == null || expected != returnedState) {
         state = const AuthState(
           status: AuthStatus.error,
-          errorMessage:
-              "That sign-in link didn't start on this device. Tap Continue with GitHub to try again.",
+          errorMessage: "That sign-in link didn't start on this phone. Try signing in again.",
         );
         return;
       }
@@ -231,7 +211,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final user = await _loadUser(token, serverUser: serverUser);
       state = AuthState(status: AuthStatus.authenticated, user: user, accessToken: token);
 
-      unawaited(_afterFirstSignIn());
+      // Ask the server to read GitHub in the background; quests work without it.
+      unawaited(_backend.syncProfile().then((_) {}, onError: (_) {}));
     } catch (error) {
       state = AuthState(
         status: AuthStatus.error,
@@ -240,15 +221,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } finally {
       _exchangingCode = false;
     }
-  }
-
-  Future<void> _afterFirstSignIn() async {
-    try {
-      await _backend.syncProfile();
-    } catch (error) {
-      debugPrint('Background sync request failed: $error');
-    }
-    await _registerPushIfEnabled();
   }
 
   // ── Profile ──────────────────────────────────────────────
@@ -278,8 +250,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final username = (profile['login'] ?? '').toString();
     final contributions = await _github.fetchContributions(username);
     final counts = _github.extractContributionCounts(contributions);
-    final now = DateTime.now();
-    final trackingStart = await _trackingStart(server);
     final cached = await _readCachedUser();
 
     final serverXp = server?['xp'];
@@ -293,18 +263,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
       email: (profile['email'] ?? '').toString(),
       xp: xp,
       level: GamificationService.levelFor(xp),
-      currentStreak: GamificationService.currentStreak(counts, now),
+      currentStreak: GamificationService.currentStreak(counts),
       longestStreak: GamificationService.longestStreak(counts),
-      hearts: GamificationService.computeHearts(counts, since: trackingStart, now: now),
       totalContributions: _github.totalFrom(contributions, 'totalContributions'),
       totalCommits: _github.totalFrom(contributions, 'totalCommitContributions'),
       totalPRs: _github.totalFrom(contributions, 'totalPullRequestContributions'),
       totalReviews: _github.totalFrom(contributions, 'totalPullRequestReviewContributions'),
       totalIssues: _github.totalFrom(contributions, 'totalIssueContributions'),
-      leagueTier: GamificationService.leagueTier(xp),
       weeklyXp: keepWeeklyXp ?? cached?.weeklyXp ?? 0,
       lastActiveDate: GamificationService.lastActiveDay(counts),
-      createdAt: trackingStart,
       contributionCounts: counts,
     );
 
@@ -320,23 +287,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final updated = user.copyWith(
       xp: xp,
       level: GamificationService.levelFor(xp),
-      leagueTier: GamificationService.leagueTier(xp),
       weeklyXp: weeklyXp ?? user.weeklyXp,
     );
     state = state.withUser(updated);
     if (!state.isDemo) unawaited(_cacheUser(updated));
-  }
-
-  Future<DateTime> _trackingStart(Map<String, dynamic>? server) async {
-    final fromServer = DateTime.tryParse('${server?['created_at']}');
-    if (fromServer != null) return fromServer.toLocal();
-
-    final stored = DateTime.tryParse(await _storage.read(key: AppConstants.keyTrackingStart) ?? '');
-    if (stored != null) return stored;
-
-    final now = DateTime.now();
-    await _storage.write(key: AppConstants.keyTrackingStart, value: now.toIso8601String());
-    return now;
   }
 
   Future<void> _cacheUser(UserEntity user) async {
@@ -358,63 +312,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  // ── Push notifications ───────────────────────────────────
-
-  Future<bool> _notificationsEnabled() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(AppConstants.keyNotificationsEnabled) ?? true;
-  }
-
-  Future<void> _registerPushIfEnabled() async {
-    if (state.isDemo || !await _notificationsEnabled()) return;
-    await enablePush();
-  }
-
-  /// Asks for permission and sends the device token to the backend.
-  /// Returns false if the user declined or push isn't available.
-  Future<bool> enablePush() async {
-    try {
-      _push ??= PushNotificationService(
-        onForegroundMessage:
-            (title, body) => AppGlobals.showMessage(body.isEmpty ? title : '$title  $body'),
-        onOpenRoute: (route) => AppGlobals.openRoute?.call(route),
-      );
-      final token = await _push!.initialize();
-      if (token == null) return false;
-      await _backend.uploadDeviceToken(token);
-
-      await _pushTokenSubscription?.cancel();
-      _pushTokenSubscription = _push!.onTokenRefresh.listen((fresh) async {
-        try {
-          await _backend.uploadDeviceToken(fresh);
-        } catch (error) {
-          debugPrint('Could not upload refreshed push token: $error');
-        }
-      });
-      return true;
-    } catch (error) {
-      debugPrint('Push registration failed: $error');
-      return false;
-    }
-  }
-
-  Future<void> disablePush() async {
-    await _pushTokenSubscription?.cancel();
-    _pushTokenSubscription = null;
-    try {
-      await _backend.unregisterDeviceToken();
-    } catch (error) {
-      debugPrint('Could not unregister push token: $error');
-    }
-    try {
-      await _push?.deleteToken();
-    } catch (_) {}
-  }
-
   // ── Sign out ─────────────────────────────────────────────
 
   Future<void> logout({String? message}) async {
-    if (!state.isDemo) await disablePush();
+    await NotificationService.instance.cancelAll();
     await _clearSession();
     state = AuthState(status: AuthStatus.unauthenticated, errorMessage: message);
   }
@@ -458,16 +359,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
       level: GamificationService.levelFor(xp),
       currentStreak: GamificationService.currentStreak(counts, now),
       longestStreak: GamificationService.longestStreak(counts),
-      hearts: 4,
       totalContributions: counts.values.fold(0, (sum, n) => sum + n),
       totalCommits: 612,
       totalPRs: 74,
       totalReviews: 58,
       totalIssues: 31,
-      leagueTier: GamificationService.leagueTier(xp),
       weeklyXp: 140,
       lastActiveDate: GamificationService.lastActiveDay(counts),
-      createdAt: now.subtract(const Duration(days: 90)),
       contributionCounts: counts,
     );
     state = AuthState(status: AuthStatus.authenticated, user: user, accessToken: demoToken);
@@ -493,10 +391,4 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   );
 });
 
-final currentUserProvider = Provider<UserEntity?>((ref) {
-  return ref.watch(authProvider).user;
-});
-
-final isAuthenticatedProvider = Provider<bool>((ref) {
-  return ref.watch(authProvider).status == AuthStatus.authenticated;
-});
+final currentUserProvider = Provider<UserEntity?>((ref) => ref.watch(authProvider).user);

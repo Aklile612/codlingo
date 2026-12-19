@@ -9,7 +9,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.routers import auth, leaderboard, quests, recommendations, sync
 from app.services.cache_service import cache_service
-from app.services.firebase_service import init_firebase
 
 settings = get_settings()
 
@@ -19,10 +18,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Startup and shutdown events."""
     # Startup
     await cache_service.connect()
-    init_firebase()
-    
+
     yield
-    
+
     # Shutdown
     await cache_service.disconnect()
 
@@ -30,8 +28,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 def create_app() -> FastAPI:
     """Application factory."""
     app = FastAPI(
-        title="Codelingo API",
-        description="Smart Recommendation Backend for Codelingo",
+        title="Codlingo API",
+        description="Quests, XP and issue recommendations for Codlingo",
         version="1.0.0",
         lifespan=lifespan,
         docs_url="/docs" if settings.debug else None,

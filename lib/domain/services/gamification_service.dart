@@ -17,8 +17,8 @@ class DayActivity {
   bool get isActive => contributions > 0;
 }
 
-/// Pure game rules. Everything here is derived from the contribution
-/// calendar, so the numbers can't drift from what GitHub shows.
+/// Pure game rules, derived from the contribution calendar so the numbers
+/// always match what GitHub shows.
 class GamificationService {
   GamificationService._();
 
@@ -30,32 +30,7 @@ class GamificationService {
 
   static DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
-  // ── Levels & leagues ─────────────────────────────────────
-
   static int levelFor(int xp) => (xp ~/ AppConstants.xpPerLevel) + 1;
-
-  static String leagueTier(int xp) {
-    if (xp >= AppConstants.diamondXp) return AppConstants.leagueDiamond;
-    if (xp >= AppConstants.goldXp) return AppConstants.leagueGold;
-    if (xp >= AppConstants.silverXp) return AppConstants.leagueSilver;
-    return AppConstants.leagueBronze;
-  }
-
-  /// The next league up and the XP still needed, or null at the top.
-  static ({String tier, int xpNeeded})? nextLeague(int xp) {
-    if (xp < AppConstants.silverXp) {
-      return (tier: AppConstants.leagueSilver, xpNeeded: AppConstants.silverXp - xp);
-    }
-    if (xp < AppConstants.goldXp) {
-      return (tier: AppConstants.leagueGold, xpNeeded: AppConstants.goldXp - xp);
-    }
-    if (xp < AppConstants.diamondXp) {
-      return (tier: AppConstants.leagueDiamond, xpNeeded: AppConstants.diamondXp - xp);
-    }
-    return null;
-  }
-
-  // ── Streaks ──────────────────────────────────────────────
 
   static bool isActiveOn(Map<String, int> counts, DateTime day) => (counts[dateKey(day)] ?? 0) > 0;
 
@@ -122,43 +97,5 @@ class GamificationService {
         isFuture: day.isAfter(today),
       );
     });
-  }
-
-  // ── Hearts ───────────────────────────────────────────────
-
-  /// Hearts start full on the day tracking began. Each finished day without
-  /// a contribution costs one; each day you ship wins one back. Today doesn't
-  /// count until it's over.
-  static int computeHearts(
-    Map<String, int> counts, {
-    required DateTime since,
-    DateTime? now,
-    int maxHearts = AppConstants.maxHearts,
-  }) {
-    final today = _day(now ?? DateTime.now());
-    var cursor = _day(since);
-    var hearts = maxHearts;
-    var guard = 0;
-    while (cursor.isBefore(today) && guard < 3660) {
-      hearts =
-          isActiveOn(counts, cursor)
-              ? (hearts + 1).clamp(0, maxHearts)
-              : (hearts - 1).clamp(0, maxHearts);
-      cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
-      guard++;
-    }
-    return hearts;
-  }
-
-  // ── Copy ─────────────────────────────────────────────────
-
-  /// The big line on the home screen.
-  static String streakHeadline({required int streak, required bool activeToday}) {
-    if (activeToday) {
-      if (streak <= 1) return 'Day one. The streak starts here.';
-      return '$streak days. Today is in the bag.';
-    }
-    if (streak > 0) return 'Ship today to make it ${streak + 1}.';
-    return 'Ship one thing today to start a streak.';
   }
 }

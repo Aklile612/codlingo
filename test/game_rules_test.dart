@@ -1,6 +1,7 @@
 import 'package:codlingo/domain/entities/issue_pick.dart';
 import 'package:codlingo/domain/entities/quest_entity.dart';
 import 'package:codlingo/domain/services/gamification_service.dart';
+import 'package:codlingo/domain/services/reminder_planner.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, int> _days(DateTime today, List<int> daysAgo) => {
@@ -31,17 +32,6 @@ void main() {
       final counts = _days(today, [0, 1, 4, 5, 6, 7, 10]);
       expect(GamificationService.longestStreak(counts), 4);
     });
-
-    test('headline matches the state of the day', () {
-      expect(
-        GamificationService.streakHeadline(streak: 4, activeToday: false),
-        'Ship today to make it 5.',
-      );
-      expect(
-        GamificationService.streakHeadline(streak: 0, activeToday: false),
-        'Ship one thing today to start a streak.',
-      );
-    });
   });
 
   group('week strip', () {
@@ -56,40 +46,74 @@ void main() {
     });
   });
 
-  group('hearts', () {
-    test('lose one per missed day and win one back per active day', () {
-      final since = DateTime(today.year, today.month, today.day - 4);
-      // Days since start: 4 ago missed, 3 missed, 2 active, 1 missed.
-      final counts = _days(today, [2]);
-      final hearts = GamificationService.computeHearts(counts, since: since, now: today);
-      expect(hearts, 5 - 1 - 1 + 1 - 1);
-    });
-
-    test('never go below zero or above the max', () {
-      final since = DateTime(today.year, today.month, today.day - 30);
-      expect(GamificationService.computeHearts({}, since: since, now: today), 0);
-      final allActive = _days(today, List.generate(31, (i) => i));
-      expect(GamificationService.computeHearts(allActive, since: since, now: today), 5);
-    });
-
-    test('today does not count until it is over', () {
-      expect(GamificationService.computeHearts({}, since: today, now: today), 5);
-    });
-  });
-
-  group('levels and leagues', () {
+  group('levels', () {
     test('a level is 100 XP', () {
       expect(GamificationService.levelFor(0), 1);
       expect(GamificationService.levelFor(99), 1);
       expect(GamificationService.levelFor(100), 2);
     });
+  });
 
-    test('next league reports the XP still needed', () {
-      expect(GamificationService.leagueTier(499), 'Bronze');
-      expect(GamificationService.leagueTier(500), 'Silver');
-      expect(GamificationService.nextLeague(1500)?.tier, 'Gold');
-      expect(GamificationService.nextLeague(1500)?.xpNeeded, 500);
-      expect(GamificationService.nextLeague(5000), isNull);
+  group('reminders', () {
+    List<PlannedReminder> plan({
+      DateTime? now,
+      int hour = 20,
+      int streak = 4,
+      bool shippedToday = false,
+      String? startedIssue,
+      DateTime? startedAt,
+    }) => ReminderPlanner.plan(
+      now: now ?? today,
+      hour: hour,
+      minute: 0,
+      streak: streak,
+      shippedToday: shippedToday,
+      startedIssue: startedIssue,
+      startedAt: startedAt,
+    );
+
+    test("remind tonight about the streak when nothing's shipped yet", () {
+      final first = plan().first;
+      expect(first.id, ReminderPlanner.streakBaseId);
+      expect(first.at, DateTime(2026, 3, 18, 20));
+      expect(first.title, 'Your 4-day streak ends at midnight');
+    });
+
+    test('skip tonight once the user has shipped', () {
+      final reminders = plan(shippedToday: true);
+      expect(reminders.any((r) => r.id == ReminderPlanner.streakBaseId), isFalse);
+      expect(reminders.first.at, DateTime(2026, 3, 19, 20));
+      expect(reminders.first.title, 'Keep your 4-day streak going');
+    });
+
+    test('skip tonight if the reminder time has passed', () {
+      final reminders = plan(hour: 9);
+      expect(reminders.first.at, DateTime(2026, 3, 19, 9));
+    });
+
+    test('cover the next two weeks with ids the app can cancel', () {
+      final reminders = plan();
+      expect(reminders.length, ReminderPlanner.daysAhead);
+      expect(reminders.last.at, DateTime(2026, 3, 31, 20));
+      expect(ReminderPlanner.allIds, containsAll(reminders.map((r) => r.id)));
+    });
+
+    test('nudge about a started issue at noon the next day', () {
+      final nudge = plan(
+        startedIssue: 'a/one#5',
+        startedAt: today,
+      ).singleWhere((r) => r.id == ReminderPlanner.issueNudgeId);
+      expect(nudge.at, DateTime(2026, 3, 19, 12));
+      expect(nudge.body, contains('Fixes a/one#5'));
+      expect(ReminderPlanner.allIds, contains(nudge.id));
+    });
+
+    test('move an overdue issue nudge to tomorrow', () {
+      final nudge = plan(
+        startedIssue: 'a/one#5',
+        startedAt: DateTime(2026, 3, 10, 9),
+      ).singleWhere((r) => r.id == ReminderPlanner.issueNudgeId);
+      expect(nudge.at, DateTime(2026, 3, 19, 12));
     });
   });
 
