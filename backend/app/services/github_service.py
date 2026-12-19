@@ -13,12 +13,22 @@ from typing import Any
 
 import httpx
 
+from app.core.config import get_settings
 from app.services.cache_service import CacheService, cache_service
 
 logger = logging.getLogger(__name__)
 
 GITHUB_API_BASE = "https://api.github.com"
 GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
+GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
+
+
+class GitHubOAuthNotConfigured(RuntimeError):
+    """Raised when GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET are missing."""
+
+
+class GitHubOAuthError(ValueError):
+    """Raised when GitHub refuses to exchange an OAuth code."""
 
 
 class GitHubService:
@@ -50,6 +60,43 @@ class GitHubService:
                 self._rate_limit_remaining,
                 self._rate_limit_reset,
             )
+
+    # ── OAuth ───────────────────────────────────────────────
+
+    async def exchange_code_for_token(self, code: str, redirect_uri: str | None = None) -> str:
+        """
+        Swap an OAuth authorization code for an access token.
+
+        This runs on the server so the client secret never ships inside the app.
+        """
+        settings = get_settings()
+        if not settings.github_client_id or not settings.github_client_secret:
+            raise GitHubOAuthNotConfigured(
+                "Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in backend/.env"
+            )
+
+        data = {
+            "client_id": settings.github_client_id,
+            "client_secret": settings.github_client_secret,
+            "code": code,
+        }
+        if redirect_uri:
+            data["redirect_uri"] = redirect_uri
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.post(
+                GITHUB_TOKEN_URL,
+                headers={"Accept": "application/json"},
+                data=data,
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+
+        token = payload.get("access_token")
+        if not token:
+            reason = payload.get("error_description") or payload.get("error") or "no token returned"
+            raise GitHubOAuthError(f"GitHub rejected the sign-in code: {reason}")
+        return token
 
     # ── User Profile ────────────────────────────────────────
 
@@ -171,7 +218,11 @@ class GitHubService:
     # ── Contributions (GraphQL) ─────────────────────────────
 
     async def fetch_contributions(self, token: str, username: str, force_refresh: bool = False) -> dict[str, Any]:
-        """Fetch contribution stats via GitHub GraphQL API."""
+        """Fetch contribution stats via GitHub GraphQL API.
+
+        Cached briefly: streaks and quest progress read "today" from this, so a
+        day-long cache would hide a commit the user just pushed.
+        """
         cache_key = self.cache.key_user_contributions(username)
         if not force_refresh:
             cached = await self.cache.get(cache_key)
@@ -213,20 +264,21 @@ class GitHubService:
             self._update_rate_limit(resp.headers)
             data = resp.json()
 
-        contributions = data.get("data", {}).get("user", {}).get("contributionsCollection", {})
-        await self.cache.set(cache_key, contributions, ttl=CacheService.TTL_DAY)
+        contributions = ((data.get("data") or {}).get("user") or {}).get("contributionsCollection") or {}
+        await self.cache.set(cache_key, contributions, ttl=CacheService.TTL_SHORT)
         return contributions
 
     # ── Recent Events ───────────────────────────────────────
 
     async def fetch_recent_events(
-        self, token: str, username: str, per_page: int = 100
+        self, token: str, username: str, per_page: int = 100, force_refresh: bool = False
     ) -> list[dict[str, Any]]:
-        """Fetch recent public events for a user."""
+        """Fetch recent events for a user (includes private ones for their own token)."""
         cache_key = self.cache.key_user_events(username)
-        cached = await self.cache.get(cache_key)
-        if cached:
-            return cached
+        if not force_refresh:
+            cached = await self.cache.get(cache_key)
+            if cached:
+                return cached
 
         async with httpx.AsyncClient() as client:
             resp = await client.get(
@@ -264,9 +316,10 @@ class GitHubService:
         if cached:
             return cached
 
-        # Build the query string
+        # Build the query string. Unassigned issues in live repos only: an issue
+        # someone already claimed is a dead end for a new contributor.
         label_qualifiers = " ".join(f'label:"{lbl}"' for lbl in (labels or ["good first issue"]))
-        q = f"language:{language} state:open {label_qualifiers} is:issue"
+        q = f"language:{language} state:open {label_qualifiers} is:issue no:assignee archived:false"
 
         async with httpx.AsyncClient() as client:
             resp = await client.get(
@@ -286,6 +339,53 @@ class GitHubService:
         items = data.get("items", [])
         await self.cache.set(cache_key, items, ttl=CacheService.TTL_SHORT)
         return items
+
+    async def search_issues_raw(
+        self, token: str, query: str, per_page: int = 100
+    ) -> list[dict[str, Any]]:
+        """Run an uncached issue/PR search. Used for quest verification, which must be fresh."""
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(
+                f"{GITHUB_API_BASE}/search/issues",
+                headers=self._headers(token),
+                params={"q": query, "sort": "created", "order": "desc", "per_page": per_page},
+            )
+            resp.raise_for_status()
+            self._update_rate_limit(resp.headers)
+            return resp.json().get("items", [])
+
+    async def search_commits(
+        self, token: str, query: str, per_page: int = 100
+    ) -> list[dict[str, Any]]:
+        """Run an uncached commit search (default branches only, per GitHub)."""
+        async with httpx.AsyncClient(timeout=20) as client:
+            resp = await client.get(
+                f"{GITHUB_API_BASE}/search/commits",
+                headers=self._headers(token),
+                params={"q": query, "sort": "author-date", "order": "desc", "per_page": per_page},
+            )
+            resp.raise_for_status()
+            self._update_rate_limit(resp.headers)
+            return resp.json().get("items", [])
+
+    async def fetch_repo(self, token: str, repo_full_name: str) -> dict[str, Any]:
+        """Fetch repo metadata. Uses the core API, not search, to spare the 30/min search quota."""
+        cache_key = self.cache.key_repo(repo_full_name)
+        cached = await self.cache.get(cache_key)
+        if cached:
+            return cached
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(
+                f"{GITHUB_API_BASE}/repos/{repo_full_name}",
+                headers=self._headers(token),
+            )
+            resp.raise_for_status()
+            self._update_rate_limit(resp.headers)
+            data = resp.json()
+
+        await self.cache.set(cache_key, data, ttl=CacheService.TTL_MEDIUM)
+        return data
 
     async def search_repos(
         self,
@@ -330,23 +430,29 @@ class GitHubService:
         state: str = "open",
         per_page: int = 30,
     ) -> list[dict[str, Any]]:
-        """Fetch open issues for a specific repo, filtered by labels."""
-        cache_key = self.cache.key_repo_issues(repo_full_name)
+        """Fetch open issues for a specific repo, filtered by labels.
+
+        Note: GitHub ANDs comma-separated labels, so "a,b" means issues with both.
+        """
+        cache_key = self.cache.key_repo_issues(repo_full_name, labels)
         cached = await self.cache.get(cache_key)
         if cached:
             return cached
+
+        params: dict[str, Any] = {
+            "state": state,
+            "per_page": per_page,
+            "sort": "created",
+            "direction": "desc",
+        }
+        if labels:
+            params["labels"] = labels
 
         async with httpx.AsyncClient() as client:
             resp = await client.get(
                 f"{GITHUB_API_BASE}/repos/{repo_full_name}/issues",
                 headers=self._headers(token),
-                params={
-                    "labels": labels,
-                    "state": state,
-                    "per_page": per_page,
-                    "sort": "created",
-                    "direction": "desc",
-                },
+                params=params,
             )
             resp.raise_for_status()
             self._update_rate_limit(resp.headers)
