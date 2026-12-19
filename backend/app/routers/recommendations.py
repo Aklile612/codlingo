@@ -49,8 +49,12 @@ async def get_recommendations(
                 detail="Could not reach GitHub API to fetch user profile",
             )
 
-    # Generate fresh recommendations
-    starred = await github_service.fetch_starred_repos(token)
+    # Generate fresh recommendations. Stars only add candidates, so losing
+    # them shouldn't fail the whole request.
+    try:
+        starred = await github_service.fetch_starred_repos(token)
+    except Exception:
+        starred = []
     recs = await recommendation_service.generate_recommendations(
         token=token,
         username=username,
