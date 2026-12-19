@@ -1,0 +1,89 @@
+name: Release APK
+
+# Push a tag such as v1.0.1 to build a release APK and publish it as a
+# GitHub Release. The tag has to match the version in pubspec.yaml.
+#
+# Optional repository settings (Settings > Secrets and variables > Actions):
+#   Variable API_BASE_URL          backend the APK talks to, e.g. https://api.example.com/api/v1
+#   Secret ANDROID_KEYSTORE_BASE64 the release keystore, base64-encoded
+#   Secret ANDROID_KEYSTORE_PASSWORD
+#   Secret ANDROID_KEY_ALIAS
+#   Secret ANDROID_KEY_PASSWORD
+# Without the signing secrets the APK is signed with a throwaway debug key,
+# and the next release won't install over it.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches pubspec.yaml
+        run: |
+          version=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in pubspec.yaml"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter test
+
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No release keystore in secrets. This APK is signed with a debug key, so the next release won't install over it."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+
+      - name: Build APK
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [ -n "$API_BASE_URL" ]; then
+            flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+          else
+            echo "::warning::API_BASE_URL isn't set, so the APK uses the default backend address in app_constants.dart."
+            flutter build apk --release
+          fi
+          cp build/app/outputs/flutter-apk/app-release.apk "codlingo-$GITHUB_REF_NAME.apk"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="codlingo-$GITHUB_REF_NAME.apk"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$apk" \
+              --title "Codlingo ${GITHUB_REF_NAME#v}" \
+              --notes "Download $apk below and open it on your Android phone. Android asks once to allow installs from your browser or file manager." \
+              --generate-notes
+          fi

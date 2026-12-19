@@ -83,6 +83,21 @@ If you use your own OAuth app, also pass `--dart-define=GITHUB_CLIENT_ID=<its cl
 
 To look around without an account, tap "Try it with sample data" on the sign-in screen. Sample mode uses generated data and sends nothing to GitHub or the backend.
 
+## Releasing an APK
+
+Pushing a tag that starts with `v` builds a release APK on GitHub Actions and publishes it on the Releases page (`.github/workflows/release.yml`). The tag has to match `version:` in `pubspec.yaml`, so bump that first:
+
+```bash
+# pubspec.yaml: version: 1.0.1+2
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+Two repository settings control the build. Both live under Settings > Secrets and variables > Actions.
+
+- The `API_BASE_URL` variable is the backend the APK talks to. Without it the APK uses the default address in `lib/core/constants/app_constants.dart`, which is a local network IP.
+- The signing secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` hold your release key. Without them each APK is signed with a new debug key, and Android won't install a release over one signed with a different key. Create the key once with `keytool -genkey -v -keystore codlingo-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias codlingo`, encode it with `base64 -i codlingo-release.jks`, and keep a backup: losing it means people have to uninstall to update.
+
 ## Tests
 
 ```bash
