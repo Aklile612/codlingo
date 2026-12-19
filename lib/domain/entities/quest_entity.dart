@@ -1,199 +1,151 @@
-enum QuestType {
-  commit,
-  pullRequest,
-  codeReview,
-  issueFix,
-}
+enum QuestType { commit, pullRequest, codeReview, issueFix, activeDays }
 
-enum QuestDifficulty {
-  easy,
-  medium,
-  hard,
-}
+enum QuestPeriod { daily, weekly }
 
+enum QuestDifficulty { easy, medium, hard }
+
+/// One quest on the board. Progress comes from real GitHub activity, measured
+/// by the backend (or, offline, by the app from the events feed).
 class QuestEntity {
+  /// Stable key shared with the backend, e.g. `daily_pr`.
   final String id;
   final QuestType type;
+  final QuestPeriod period;
   final QuestDifficulty difficulty;
   final String title;
   final String description;
-  final String icon;
   final int xpReward;
   final int targetCount;
   final int currentCount;
-  final bool isCompleted;
-  final DateTime assignedDate;
-  final DateTime? completedAt;
-  final String? actionUrl;
+  final bool isClaimed;
 
   const QuestEntity({
     required this.id,
     required this.type,
-    this.difficulty = QuestDifficulty.easy,
+    required this.period,
     required this.title,
     required this.description,
-    this.icon = '📝',
-    this.xpReward = 10,
+    required this.xpReward,
+    this.difficulty = QuestDifficulty.easy,
     this.targetCount = 1,
     this.currentCount = 0,
-    this.isCompleted = false,
-    required this.assignedDate,
-    this.completedAt,
-    this.actionUrl,
+    this.isClaimed = false,
   });
 
-  double get progress => targetCount > 0 ? (currentCount / targetCount).clamp(0.0, 1.0) : 0.0;
+  bool get isCompleted => currentCount >= targetCount;
+  bool get isClaimable => isCompleted && !isClaimed;
   bool get isInProgress => currentCount > 0 && !isCompleted;
-  String get difficultyLabel => difficulty.name[0].toUpperCase() + difficulty.name.substring(1);
 
-  QuestEntity copyWith({
-    String? id,
-    QuestType? type,
-    QuestDifficulty? difficulty,
-    String? title,
-    String? description,
-    String? icon,
-    int? xpReward,
-    int? targetCount,
-    int? currentCount,
-    bool? isCompleted,
-    DateTime? assignedDate,
-    DateTime? completedAt,
-    String? actionUrl,
-  }) {
+  double get progress => targetCount > 0 ? (currentCount / targetCount).clamp(0.0, 1.0) : 0.0;
+
+  QuestEntity copyWith({int? currentCount, bool? isClaimed}) {
     return QuestEntity(
-      id: id ?? this.id,
-      type: type ?? this.type,
-      difficulty: difficulty ?? this.difficulty,
-      title: title ?? this.title,
-      description: description ?? this.description,
-      icon: icon ?? this.icon,
-      xpReward: xpReward ?? this.xpReward,
-      targetCount: targetCount ?? this.targetCount,
+      id: id,
+      type: type,
+      period: period,
+      difficulty: difficulty,
+      title: title,
+      description: description,
+      xpReward: xpReward,
+      targetCount: targetCount,
       currentCount: currentCount ?? this.currentCount,
-      isCompleted: isCompleted ?? this.isCompleted,
-      assignedDate: assignedDate ?? this.assignedDate,
-      completedAt: completedAt ?? this.completedAt,
-      actionUrl: actionUrl ?? this.actionUrl,
+      isClaimed: isClaimed ?? this.isClaimed,
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'type': type.name,
-      'difficulty': difficulty.name,
-      'title': title,
-      'description': description,
-      'icon': icon,
-      'xpReward': xpReward,
-      'targetCount': targetCount,
-      'currentCount': currentCount,
-      'isCompleted': isCompleted,
-      'assignedDate': assignedDate.toIso8601String(),
-      'completedAt': completedAt?.toIso8601String(),
-      'actionUrl': actionUrl,
-    };
-  }
+  /// Parses one entry of `GET /quests`.
+  factory QuestEntity.fromBackend(Map<String, dynamic> map) {
+    int asInt(dynamic value, int fallback) =>
+        value is num ? value.toInt() : int.tryParse('$value') ?? fallback;
 
-  factory QuestEntity.fromMap(Map<String, dynamic> map) {
     return QuestEntity(
-      id: map['id'] ?? '',
+      id: (map['key'] ?? '').toString(),
       type: QuestType.values.firstWhere(
-        (e) => e.name == map['type'],
+        (t) => t.name == map['type'],
         orElse: () => QuestType.commit,
       ),
+      period: map['period'] == 'weekly' ? QuestPeriod.weekly : QuestPeriod.daily,
       difficulty: QuestDifficulty.values.firstWhere(
-        (e) => e.name == map['difficulty'],
+        (d) => d.name == map['difficulty'],
         orElse: () => QuestDifficulty.easy,
       ),
-      title: map['title'] ?? '',
-      description: map['description'] ?? '',
-      icon: map['icon'] ?? '📝',
-      xpReward: map['xpReward'] ?? 10,
-      targetCount: map['targetCount'] ?? 1,
-      currentCount: map['currentCount'] ?? 0,
-      isCompleted: map['isCompleted'] ?? false,
-      assignedDate: DateTime.parse(map['assignedDate'] ?? DateTime.now().toIso8601String()),
-      completedAt: map['completedAt'] != null ? DateTime.parse(map['completedAt']) : null,
-      actionUrl: map['actionUrl'],
+      title: (map['title'] ?? '').toString(),
+      description: (map['description'] ?? '').toString(),
+      xpReward: asInt(map['xp'], 0),
+      targetCount: asInt(map['target'], 1),
+      currentCount: asInt(map['progress'], 0),
+      isClaimed: map['claimed'] == true,
     );
   }
 
-  /// Pre-built quest templates
-  static List<QuestEntity> generateDailyQuests(DateTime date) {
-    return [
-      QuestEntity(
-        id: 'quest_commit_${date.toIso8601String()}',
-        type: QuestType.commit,
-        difficulty: QuestDifficulty.easy,
-        title: 'Push Code',
-        description: 'Make at least 1 commit to any repository',
-        icon: '💻',
-        xpReward: 10,
-        targetCount: 1,
-        assignedDate: date,
-      ),
-      QuestEntity(
-        id: 'quest_pr_${date.toIso8601String()}',
-        type: QuestType.pullRequest,
-        difficulty: QuestDifficulty.medium,
-        title: 'Open a Pull Request',
-        description: 'Create or merge 1 Pull Request',
-        icon: '🔀',
-        xpReward: 25,
-        targetCount: 1,
-        assignedDate: date,
-      ),
-      QuestEntity(
-        id: 'quest_review_${date.toIso8601String()}',
-        type: QuestType.codeReview,
-        difficulty: QuestDifficulty.medium,
-        title: 'Review Code',
-        description: 'Comment on or review 1 Pull Request',
-        icon: '👀',
-        xpReward: 20,
-        targetCount: 1,
-        assignedDate: date,
-      ),
-      QuestEntity(
-        id: 'quest_issue_${date.toIso8601String()}',
-        type: QuestType.issueFix,
-        difficulty: QuestDifficulty.hard,
-        title: 'Close an Issue',
-        description: 'Close or fix 1 GitHub issue',
-        icon: '🐛',
-        xpReward: 15,
-        targetCount: 1,
-        assignedDate: date,
-      ),
-    ];
-  }
-
-  static List<QuestEntity> generateWeeklyQuests(DateTime date) {
-    return [
-      QuestEntity(
-        id: 'quest_weekly_pr_${date.toIso8601String()}',
-        type: QuestType.pullRequest,
-        difficulty: QuestDifficulty.hard,
-        title: 'Open 5 PRs this week',
-        description: 'Create or merge 5 Pull Requests in a week',
-        icon: '🔀',
-        xpReward: 500,
-        targetCount: 5,
-        assignedDate: date,
-      ),
-      QuestEntity(
-        id: 'quest_weekly_issue_${date.toIso8601String()}',
-        type: QuestType.issueFix,
-        difficulty: QuestDifficulty.hard,
-        title: 'Fix 3 Issues',
-        description: 'Close or fix 3 GitHub issues in a week',
-        icon: '🐛',
-        xpReward: 300,
-        targetCount: 3,
-        assignedDate: date,
-      ),
-    ];
-  }
+  /// Local mirror of backend/app/services/quest_catalog.py, used when the
+  /// server can't be reached and in demo mode.
+  static const List<QuestEntity> catalog = [
+    QuestEntity(
+      id: 'daily_commit',
+      type: QuestType.commit,
+      period: QuestPeriod.daily,
+      difficulty: QuestDifficulty.easy,
+      title: 'Push a commit',
+      description: 'Any commit to any repo. Small is fine.',
+      xpReward: 10,
+    ),
+    QuestEntity(
+      id: 'daily_review',
+      type: QuestType.codeReview,
+      period: QuestPeriod.daily,
+      difficulty: QuestDifficulty.medium,
+      title: 'Review a pull request',
+      description: "Leave a review on someone else's PR.",
+      xpReward: 20,
+    ),
+    QuestEntity(
+      id: 'daily_pr',
+      type: QuestType.pullRequest,
+      period: QuestPeriod.daily,
+      difficulty: QuestDifficulty.medium,
+      title: 'Open a pull request',
+      description: "Open a PR in any repo, yours or someone else's.",
+      xpReward: 30,
+    ),
+    QuestEntity(
+      id: 'daily_issue',
+      type: QuestType.issueFix,
+      period: QuestPeriod.daily,
+      difficulty: QuestDifficulty.hard,
+      title: 'Fix an issue',
+      description: 'Open a PR whose description says "Fixes #123", or close an issue.',
+      xpReward: 40,
+    ),
+    QuestEntity(
+      id: 'weekly_active_days',
+      type: QuestType.activeDays,
+      period: QuestPeriod.weekly,
+      difficulty: QuestDifficulty.medium,
+      title: 'Ship on 5 days',
+      description: 'Contribute on five different days this week.',
+      xpReward: 100,
+      targetCount: 5,
+    ),
+    QuestEntity(
+      id: 'weekly_prs',
+      type: QuestType.pullRequest,
+      period: QuestPeriod.weekly,
+      difficulty: QuestDifficulty.hard,
+      title: 'Open 3 pull requests',
+      description: 'Three PRs before the week resets on Monday.',
+      xpReward: 120,
+      targetCount: 3,
+    ),
+    QuestEntity(
+      id: 'weekly_issues',
+      type: QuestType.issueFix,
+      period: QuestPeriod.weekly,
+      difficulty: QuestDifficulty.hard,
+      title: 'Fix 2 issues',
+      description: 'Two issue fixes before the week resets on Monday.',
+      xpReward: 150,
+      targetCount: 2,
+    ),
+  ];
 }
