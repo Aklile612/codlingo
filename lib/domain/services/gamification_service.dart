@@ -1,154 +1,164 @@
-import '../entities/user_entity.dart';
 import '../../core/constants/app_constants.dart';
 
+/// One day in the home screen's week strip.
+class DayActivity {
+  final DateTime date;
+  final int contributions;
+  final bool isToday;
+  final bool isFuture;
+
+  const DayActivity({
+    required this.date,
+    required this.contributions,
+    required this.isToday,
+    required this.isFuture,
+  });
+
+  bool get isActive => contributions > 0;
+}
+
+/// Pure game rules. Everything here is derived from the contribution
+/// calendar, so the numbers can't drift from what GitHub shows.
 class GamificationService {
   GamificationService._();
 
-  /// Calculate level from total XP
-  static int calculateLevel(int totalXp) {
-    return (totalXp ~/ AppConstants.xpPerLevel) + 1;
+  static String dateKey(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
   }
 
-  /// Calculate XP needed for next level
-  static int xpForNextLevel(int currentLevel) {
-    return currentLevel * AppConstants.xpPerLevel;
-  }
+  static DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
-  /// Calculate XP progress within current level (0.0 to 1.0)
-  static double levelProgress(int totalXp) {
-    final currentLevelXp = totalXp % AppConstants.xpPerLevel;
-    return currentLevelXp / AppConstants.xpPerLevel;
-  }
+  // ── Levels & leagues ─────────────────────────────────────
 
-  /// Award XP for completing a quest
-  static int calculateQuestXp(String questType, int streakDays) {
-    int baseXp;
-    switch (questType) {
-      case AppConstants.questCommit:
-        baseXp = AppConstants.xpCommit;
-        break;
-      case AppConstants.questPullRequest:
-        baseXp = AppConstants.xpPullRequest;
-        break;
-      case AppConstants.questCodeReview:
-        baseXp = AppConstants.xpCodeReview;
-        break;
-      case AppConstants.questIssueFix:
-        baseXp = AppConstants.xpIssueClosed;
-        break;
-      default:
-        baseXp = AppConstants.xpCommit;
-    }
+  static int levelFor(int xp) => (xp ~/ AppConstants.xpPerLevel) + 1;
 
-    // Streak bonus: +5 XP per streak day, capped
-    final streakBonus = (streakDays * AppConstants.xpStreakBonus)
-        .clamp(0, AppConstants.xpStreakBonusCap);
-
-    return baseXp + streakBonus;
-  }
-
-  /// Calculate streak from contribution dates
-  static int calculateStreak(List<DateTime> contributionDates) {
-    if (contributionDates.isEmpty) return 0;
-
-    final sortedDates = contributionDates
-        .map((d) => DateTime(d.year, d.month, d.day))
-        .toSet()
-        .toList()
-      ..sort((a, b) => b.compareTo(a)); // newest first
-
-    final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
-    final yesterday = todayDate.subtract(const Duration(days: 1));
-
-    // Check if the most recent contribution is today or yesterday
-    if (sortedDates.first != todayDate && sortedDates.first != yesterday) {
-      return 0;
-    }
-
-    int streak = 1;
-    for (int i = 0; i < sortedDates.length - 1; i++) {
-      final diff = sortedDates[i].difference(sortedDates[i + 1]).inDays;
-      if (diff == 1) {
-        streak++;
-      } else {
-        break;
-      }
-    }
-
-    return streak;
-  }
-
-  /// Calculate longest streak from contribution dates
-  static int calculateLongestStreak(List<DateTime> contributionDates) {
-    if (contributionDates.isEmpty) return 0;
-
-    final sortedDates = contributionDates
-        .map((d) => DateTime(d.year, d.month, d.day))
-        .toSet()
-        .toList()
-      ..sort();
-
-    int longestStreak = 1;
-    int currentStreak = 1;
-
-    for (int i = 1; i < sortedDates.length; i++) {
-      final diff = sortedDates[i].difference(sortedDates[i - 1]).inDays;
-      if (diff == 1) {
-        currentStreak++;
-        if (currentStreak > longestStreak) {
-          longestStreak = currentStreak;
-        }
-      } else if (diff > 1) {
-        currentStreak = 1;
-      }
-    }
-
-    return longestStreak;
-  }
-
-  /// Check if user should lose a heart (missed a day)
-  static bool shouldLoseHeart(DateTime? lastActiveDate) {
-    if (lastActiveDate == null) return false;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final lastActive = DateTime(
-      lastActiveDate.year,
-      lastActiveDate.month,
-      lastActiveDate.day,
-    );
-    return today.difference(lastActive).inDays > 1;
-  }
-
-  /// Apply heart loss with freeze protection
-  static UserEntity applyHeartLoss(UserEntity user) {
-    if (user.streakFreezes > 0) {
-      return user.copyWith(
-        streakFreezes: user.streakFreezes - 1,
-      );
-    }
-    return user.copyWith(
-      hearts: (user.hearts - 1).clamp(0, user.maxHearts),
-      currentStreak: 0,
-    );
-  }
-
-  /// Determine league tier based on XP
-  static String getLeagueTier(int totalXp) {
-    if (totalXp >= 5000) return AppConstants.leagueDiamond;
-    if (totalXp >= 2000) return AppConstants.leagueGold;
-    if (totalXp >= 500) return AppConstants.leagueSilver;
+  static String leagueTier(int xp) {
+    if (xp >= AppConstants.diamondXp) return AppConstants.leagueDiamond;
+    if (xp >= AppConstants.goldXp) return AppConstants.leagueGold;
+    if (xp >= AppConstants.silverXp) return AppConstants.leagueSilver;
     return AppConstants.leagueBronze;
   }
 
-  /// Get motivational message based on streak
-  static String getMotivationalMessage(int streak) {
-    if (streak == 0) return "Start your streak today! 🚀";
-    if (streak < 3) return "You're building momentum! Keep going! 💪";
-    if (streak < 7) return "Impressive! $streak days and counting! 🔥";
-    if (streak < 14) return "On fire! You're a coding machine! 🌟";
-    if (streak < 30) return "Legendary streak! $streak days strong! ⚡";
-    if (streak < 100) return "Unstoppable! $streak day streak! 👑";
-    return "GODLIKE! $streak days! You're a legend! 🏆";
+  /// The next league up and the XP still needed, or null at the top.
+  static ({String tier, int xpNeeded})? nextLeague(int xp) {
+    if (xp < AppConstants.silverXp) {
+      return (tier: AppConstants.leagueSilver, xpNeeded: AppConstants.silverXp - xp);
+    }
+    if (xp < AppConstants.goldXp) {
+      return (tier: AppConstants.leagueGold, xpNeeded: AppConstants.goldXp - xp);
+    }
+    if (xp < AppConstants.diamondXp) {
+      return (tier: AppConstants.leagueDiamond, xpNeeded: AppConstants.diamondXp - xp);
+    }
+    return null;
+  }
+
+  // ── Streaks ──────────────────────────────────────────────
+
+  static bool isActiveOn(Map<String, int> counts, DateTime day) => (counts[dateKey(day)] ?? 0) > 0;
+
+  /// Days in a row with at least one contribution. A streak that reached
+  /// yesterday is still alive: the user has until midnight to extend it.
+  static int currentStreak(Map<String, int> counts, [DateTime? now]) {
+    final today = _day(now ?? DateTime.now());
+    var cursor = isActiveOn(counts, today) ? today : today.subtract(const Duration(days: 1));
+    var streak = 0;
+    while (isActiveOn(counts, cursor)) {
+      streak++;
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    }
+    return streak;
+  }
+
+  static int longestStreak(Map<String, int> counts) {
+    final days =
+        counts.entries
+            .where((entry) => entry.value > 0)
+            .map((entry) => DateTime.tryParse(entry.key))
+            .whereType<DateTime>()
+            .map(_day)
+            .toSet()
+            .toList()
+          ..sort();
+    if (days.isEmpty) return 0;
+
+    var longest = 1;
+    var run = 1;
+    for (var i = 1; i < days.length; i++) {
+      final gap =
+          DateTime.utc(
+            days[i].year,
+            days[i].month,
+            days[i].day,
+          ).difference(DateTime.utc(days[i - 1].year, days[i - 1].month, days[i - 1].day)).inDays;
+      run = gap == 1 ? run + 1 : 1;
+      if (run > longest) longest = run;
+    }
+    return longest;
+  }
+
+  static DateTime? lastActiveDay(Map<String, int> counts) {
+    DateTime? latest;
+    counts.forEach((key, value) {
+      if (value <= 0) return;
+      final day = DateTime.tryParse(key);
+      if (day != null && (latest == null || day.isAfter(latest!))) latest = day;
+    });
+    return latest;
+  }
+
+  /// Monday to Sunday of the current week.
+  static List<DayActivity> currentWeek(Map<String, int> counts, [DateTime? now]) {
+    final today = _day(now ?? DateTime.now());
+    final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1));
+    return List.generate(7, (i) {
+      final day = DateTime(monday.year, monday.month, monday.day + i);
+      return DayActivity(
+        date: day,
+        contributions: counts[dateKey(day)] ?? 0,
+        isToday: day == today,
+        isFuture: day.isAfter(today),
+      );
+    });
+  }
+
+  // ── Hearts ───────────────────────────────────────────────
+
+  /// Hearts start full on the day tracking began. Each finished day without
+  /// a contribution costs one; each day you ship wins one back. Today doesn't
+  /// count until it's over.
+  static int computeHearts(
+    Map<String, int> counts, {
+    required DateTime since,
+    DateTime? now,
+    int maxHearts = AppConstants.maxHearts,
+  }) {
+    final today = _day(now ?? DateTime.now());
+    var cursor = _day(since);
+    var hearts = maxHearts;
+    var guard = 0;
+    while (cursor.isBefore(today) && guard < 3660) {
+      hearts =
+          isActiveOn(counts, cursor)
+              ? (hearts + 1).clamp(0, maxHearts)
+              : (hearts - 1).clamp(0, maxHearts);
+      cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
+      guard++;
+    }
+    return hearts;
+  }
+
+  // ── Copy ─────────────────────────────────────────────────
+
+  /// The big line on the home screen.
+  static String streakHeadline({required int streak, required bool activeToday}) {
+    if (activeToday) {
+      if (streak <= 1) return 'Day one. The streak starts here.';
+      return '$streak days. Today is in the bag.';
+    }
+    if (streak > 0) return 'Ship today to make it ${streak + 1}.';
+    return 'Ship one thing today to start a streak.';
   }
 }
