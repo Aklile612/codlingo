@@ -18,6 +18,12 @@ class GitHubAuthRequest(BaseModel):
     )
 
 
+class GitHubCodeExchangeRequest(BaseModel):
+    """Sent by the app with the ?code= from the GitHub OAuth redirect."""
+    code: str = Field(..., min_length=4, max_length=256)
+    redirect_uri: str | None = Field(default=None, max_length=512)
+
+
 # ── Responses ───────────────────────────────────────────────
 
 class UserResponse(BaseModel):
@@ -61,3 +67,6 @@ class AuthResponse(BaseModel):
     """Response after successful authentication."""
     user: UserResponse
     message: str = "Authentication successful"
+    # Only set by /auth/github/exchange: the app keeps it to call GitHub directly
+    # and sends it back as the bearer token for this API.
+    access_token: str | None = None
