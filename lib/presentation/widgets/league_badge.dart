@@ -1,91 +1,46 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_colors.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+
+/// A shield in the league's metal with its initial on it.
 class LeagueBadge extends StatelessWidget {
+  const LeagueBadge({super.key, required this.tier, this.size = 44});
+
   final String tier;
   final double size;
-  final bool showLabel;
-
-  const LeagueBadge({
-    super.key,
-    required this.tier,
-    this.size = 48,
-    this.showLabel = false,
-  });
-
-  Color get _tierColor {
-    switch (tier.toLowerCase()) {
-      case 'diamond':
-        return AppColors.leagueDiamond;
-      case 'gold':
-        return AppColors.leagueGold;
-      case 'silver':
-        return AppColors.leagueSilver;
-      default:
-        return AppColors.leagueBronze;
-    }
-  }
-
-  IconData get _tierIcon {
-    switch (tier.toLowerCase()) {
-      case 'diamond':
-        return Icons.diamond;
-      case 'gold':
-        return Icons.emoji_events;
-      case 'silver':
-        return Icons.military_tech;
-      default:
-        return Icons.shield;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                _tierColor.withValues(alpha: 0.3),
-                _tierColor.withValues(alpha: 0.05),
-              ],
-              radius: 1.0,
+    final color = AppColors.forLeague(tier);
+    return Semantics(
+      label: '$tier league',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              top: size * 0.06,
+              child: Icon(Icons.shield_rounded, size: size, color: AppColors.deepen(color, 0.45)),
             ),
-            border: Border.all(
-              color: _tierColor.withValues(alpha: 0.5),
-              width: 2.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: _tierColor.withValues(alpha: 0.3),
-                blurRadius: 12,
-                spreadRadius: 2,
+            Icon(Icons.shield_rounded, size: size, color: color),
+            Padding(
+              padding: EdgeInsets.only(bottom: size * 0.08),
+              child: Text(
+                tier.isEmpty ? '?' : tier[0],
+                style: AppText.heading.copyWith(
+                  fontSize: size * 0.36,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                ),
               ),
-            ],
-          ),
-          child: Icon(
-            _tierIcon,
-            color: _tierColor,
-            size: size * 0.5,
-          ),
-        ),
-        if (showLabel) ...[
-          const SizedBox(height: 6),
-          Text(
-            tier,
-            style: TextStyle(
-              color: _tierColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
             ),
-          ),
-        ],
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
