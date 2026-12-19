@@ -72,7 +72,7 @@ The client secret only lives on the server. The app sends the OAuth code to `POS
 
 ## Running the app
 
-Flutter 3.29 or newer is required.
+Flutter 3.29 or newer is required. The Android build files target Gradle 8.14 and the Android Gradle plugin 8.11.1, which Flutter 3.50 and later no longer accept; release builds use Flutter 3.41.9.
 
 ```bash
 flutter pub get
