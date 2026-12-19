@@ -1,113 +1,206 @@
 """
-Quest Verification Service.
+Quest service — builds the quest board and pays out XP for finished quests.
 
-When a user claims they completed a quest on the mobile app, this service
-verifies the claim against real GitHub data (events, PRs, issues) within the
-last 24 hours.
+Progress is always measured on the server from real GitHub activity; the app
+never tells us how much it did. Each quest pays once per local day or week,
+enforced by the quest_claims unique constraint.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 
-from app.schemas.quest import QuestActivitySummary, QuestCompleteResponse
-from app.services.github_service import GitHubService, github_service
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.quest_claim import QuestClaim
+from app.models.user import User
+from app.schemas.quest import (
+    QuestActivitySummary,
+    QuestBoardResponse,
+    QuestClaimResponse,
+    QuestClaimResult,
+    QuestProgressResponse,
+)
+from app.services.activity_service import (
+    ActivityService,
+    ActivitySnapshot,
+    QuestWindow,
+    activity_service,
+    compute_streaks,
+)
+from app.services.quest_catalog import QUESTS, QUESTS_BY_KEY, QuestDefinition, level_for_xp
 
 logger = logging.getLogger(__name__)
 
 
+def summarize_today(snapshot: ActivitySnapshot) -> QuestActivitySummary:
+    since = snapshot.window.day_start
+    return QuestActivitySummary(
+        commits_today=snapshot.count("commits", since),
+        prs_today=snapshot.count("prs", since),
+        reviews_today=snapshot.count("reviews", since),
+        issues_closed_today=sum(1 for moment in snapshot.issues_closed if moment >= since),
+        issues_fixed_today=snapshot.count("issues_fixed", since),
+    )
+
+
+def quest_progress(quest: QuestDefinition, snapshot: ActivitySnapshot) -> int:
+    return snapshot.count(quest.activity, snapshot.window.start_of(quest.period))
+
+
 class QuestService:
-    def __init__(self, github: GitHubService | None = None) -> None:
-        self.github = github or github_service
+    def __init__(self, activity: ActivityService | None = None) -> None:
+        self.activity = activity or activity_service
 
-    async def verify_quest(
+    # ── Queries ─────────────────────────────────────────────
+
+    async def _claimed(self, db: AsyncSession, user_id: str, window: QuestWindow) -> set[tuple[str, str]]:
+        period_keys = {window.period_key("daily"), window.period_key("weekly")}
+        result = await db.execute(
+            select(QuestClaim.quest_key, QuestClaim.period_key).where(
+                QuestClaim.user_id == user_id,
+                QuestClaim.period_key.in_(period_keys),
+            )
+        )
+        return {(row.quest_key, row.period_key) for row in result}
+
+    async def xp_since(self, db: AsyncSession, user_id: str, since: datetime) -> int:
+        result = await db.execute(
+            select(func.coalesce(func.sum(QuestClaim.xp_awarded), 0)).where(
+                QuestClaim.user_id == user_id,
+                QuestClaim.created_at >= since,
+            )
+        )
+        return int(result.scalar_one() or 0)
+
+    def _apply_streaks(self, user: User, snapshot: ActivitySnapshot) -> None:
+        if not snapshot.day_counts:
+            return  # calendar unavailable: keep the last known values
+        current, longest = compute_streaks(snapshot.day_counts, snapshot.window.local_today)
+        user.current_streak = current
+        user.longest_streak = max(user.longest_streak or 0, longest)
+
+    # ── Board ───────────────────────────────────────────────
+
+    async def build_board(
+        self, db: AsyncSession, user: User, token: str, window: QuestWindow
+    ) -> QuestBoardResponse:
+        snapshot = await self.activity.snapshot(token, user.github_username, window)
+        claimed = await self._claimed(db, user.id, window)
+        self._apply_streaks(user, snapshot)
+
+        quests = []
+        for quest in QUESTS:
+            progress = quest_progress(quest, snapshot)
+            quests.append(
+                QuestProgressResponse(
+                    key=quest.key,
+                    period=quest.period,
+                    type=quest.kind,
+                    title=quest.title,
+                    description=quest.description,
+                    xp=quest.xp,
+                    target=quest.target,
+                    progress=min(progress, quest.target),
+                    completed=progress >= quest.target,
+                    claimed=(quest.key, window.period_key(quest.period)) in claimed,
+                    difficulty=quest.difficulty,
+                )
+            )
+
+        return QuestBoardResponse(
+            date=window.local_today.isoformat(),
+            week_start=window.local_week_start.isoformat(),
+            day_ends_at=window.day_ends_at,
+            week_ends_at=window.week_ends_at,
+            current_streak=user.current_streak or 0,
+            longest_streak=user.longest_streak or 0,
+            active_today=snapshot.active_today,
+            total_xp=user.xp or 0,
+            level=level_for_xp(user.xp or 0),
+            weekly_xp=await self.xp_since(db, user.id, window.week_start),
+            quests=quests,
+            activity=summarize_today(snapshot),
+        )
+
+    # ── Claims ──────────────────────────────────────────────
+
+    async def claim(
         self,
+        db: AsyncSession,
+        user: User,
         token: str,
-        username: str,
-        quest_id: str,
-        quest_type: str,
-    ) -> QuestCompleteResponse:
-        """
-        Verify if a quest was actually completed today by checking GitHub events.
+        window: QuestWindow,
+        quest_keys: list[str] | None = None,
+        snapshot: ActivitySnapshot | None = None,
+    ) -> QuestClaimResponse:
+        if snapshot is None:
+            snapshot = await self.activity.snapshot(token, user.github_username, window)
+        claimed = await self._claimed(db, user.id, window)
+        self._apply_streaks(user, snapshot)
+        level_before = level_for_xp(user.xp or 0)
 
-        Returns a QuestCompleteResponse with verification status, XP earned,
-        and an activity summary.
-        """
-        logger.info("Verifying quest '%s' for user=%s", quest_type, username)
+        results: list[QuestClaimResult] = []
+        keys = quest_keys if quest_keys is not None else [quest.key for quest in QUESTS]
+        earned = 0
 
-        events = await self.github.fetch_recent_events(token, username, per_page=100)
+        for key in keys:
+            quest = QUESTS_BY_KEY.get(key)
+            if quest is None:
+                results.append(QuestClaimResult(key=key, status="unknown"))
+                continue
 
-        # 2. Filter for events happening today (UTC bounding roughly aligns with app logic)
-        now_utc = datetime.now(timezone.utc)
-        today_events = []
+            period_key = window.period_key(quest.period)
+            if (quest.key, period_key) in claimed:
+                results.append(QuestClaimResult(key=key, title=quest.title, status="already_claimed"))
+                continue
 
-        for event in events:
-            created_at = event.get("created_at")
-            if not created_at:
+            if quest_progress(quest, snapshot) < quest.target:
+                results.append(QuestClaimResult(key=key, title=quest.title, status="not_done"))
                 continue
 
             try:
-                dt = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
-                # Allow events up to 24 hours old to account for timezone differences
-                if (now_utc - dt).total_seconds() <= 86400:
-                    today_events.append(event)
-            except (ValueError, TypeError):
+                async with db.begin_nested():
+                    db.add(
+                        QuestClaim(
+                            user_id=user.id,
+                            quest_key=quest.key,
+                            period_key=period_key,
+                            xp_awarded=quest.xp,
+                        )
+                    )
+            except IntegrityError:
+                # Another request claimed it a moment ago.
+                results.append(QuestClaimResult(key=key, title=quest.title, status="already_claimed"))
                 continue
 
-        # 3. Analyze events mapped to quest types
-        commits_today = 0
-        prs_today = 0
-        reviews_today = 0
-        issues_closed_today = 0
+            claimed.add((quest.key, period_key))
+            earned += quest.xp
+            results.append(
+                QuestClaimResult(key=key, title=quest.title, status="claimed", xp_earned=quest.xp)
+            )
 
-        for event in today_events:
-            ev_type = event.get("type")
-            payload = event.get("payload", {})
+        await db.flush()
+        if earned:
+            # Increment in SQL so concurrent claims can't overwrite each other.
+            await db.execute(update(User).where(User.id == user.id).values(xp=User.xp + earned))
+            await db.refresh(user)
 
-            if ev_type == "PushEvent":
-                commits_today += len(payload.get("commits", [])) or 1
-            elif ev_type == "PullRequestEvent" and payload.get("action") == "opened":
-                prs_today += 1
-            elif ev_type == "PullRequestReviewEvent":
-                reviews_today += 1
-            elif ev_type == "IssuesEvent" and payload.get("action") == "closed":
-                issues_closed_today += 1
+        level_after = level_for_xp(user.xp or 0)
+        if user.level != level_after:
+            user.level = level_after
 
-        # 4. Verify specific quest type
-        verified = False
-        xp_earned = 0
-        message = "Could not verify quest completion."
+        if earned:
+            logger.info("User %s claimed %d XP", user.github_username, earned)
 
-        if quest_type == "commit" and commits_today > 0:
-            verified = True
-            xp_earned = 10
-            message = "Awesome! We verified your commit(s) today."
-        elif quest_type == "pullRequest" and prs_today > 0:
-            verified = True
-            xp_earned = 25
-            message = "Great work opening a Pull Request!"
-        elif quest_type == "codeReview" and reviews_today > 0:
-            verified = True
-            xp_earned = 20
-            message = "Thanks for helping review code."
-        elif quest_type == "issueFix" and issues_closed_today > 0:
-            verified = True
-            xp_earned = 15
-            message = "Nice job closing an issue!"
-
-        # 5. Build response
-        summary = QuestActivitySummary(
-            commits_today=commits_today,
-            prs_today=prs_today,
-            reviews_today=reviews_today,
-            issues_closed_today=issues_closed_today,
-        )
-
-        return QuestCompleteResponse(
-            quest_id=quest_id,
-            verified=verified,
-            xp_earned=xp_earned,
-            message=message,
-            activity_summary=summary,
+        return QuestClaimResponse(
+            results=results,
+            xp_earned=earned,
+            total_xp=user.xp or 0,
+            level=level_after,
+            leveled_up=level_after > level_before,
+            weekly_xp=await self.xp_since(db, user.id, window.week_start),
         )
 
 
