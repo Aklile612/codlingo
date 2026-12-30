@@ -8,10 +8,12 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.core.database import async_session_factory
 from app.core.security import decrypt_token
 from app.models.user import User
 from app.services.activity_service import calendar_day_counts, compute_streaks
+from app.services.cache_service import cache_service
 from app.services.github_service import github_service
 from app.services.recommendation_service import recommendation_service
 from app.workers.celery_app import celery_app
@@ -33,7 +35,14 @@ def _run_async(coro):
     if _loop is None or _loop.is_closed():
         _loop = asyncio.new_event_loop()
         asyncio.set_event_loop(_loop)
-    return _loop.run_until_complete(coro)
+    return _loop.run_until_complete(_with_cache(coro))
+
+
+async def _with_cache(coro):
+    # The API connects Redis in its startup hook. Worker processes never run
+    # that hook, so without this every cache read and write here fails.
+    await cache_service.connect()
+    return await coro
 
 
 @celery_app.task(name="app.workers.tasks.sync_user_github_data", bind=True, max_retries=3)
@@ -90,28 +99,34 @@ def sync_user_github_data(self, user_id: str) -> dict:
 
 @celery_app.task(name="app.workers.tasks.refresh_user_recommendations", bind=True)
 def refresh_user_recommendations(self, user_id: str) -> dict:
-    """Pre-warm the caching of recommendations for a user."""
+    """Rebuild a user's recommendations and cache them for GET /recommendations."""
     async def _refresh() -> dict:
         async with async_session_factory() as db:
             stmt = select(User).where(User.id == user_id)
             result = await db.execute(stmt)
             user = result.scalar_one_or_none()
-            
+
             if not user or not user.top_languages:
                 return {"status": "error", "message": "User not ready"}
 
             try:
                 token = decrypt_token(user.encrypted_access_token)
-                starred = await github_service.fetch_starred_repos(token)
-                
-                recs = await recommendation_service.generate_recommendations(
+                # Own repos only add topics, as in the API route.
+                try:
+                    repos = await github_service.fetch_user_repos(token, user.github_username)
+                except Exception:
+                    repos = []
+
+                response = await recommendation_service.refresh_for_user(
+                    user_id=user.id,
                     token=token,
                     username=user.github_username,
                     top_languages=user.top_languages,
-                    starred_repos=starred,
+                    user_repos=repos,
+                    max_results=get_settings().max_recommendations,
                 )
 
-                return {"status": "success", "recommendations_built": len(recs)}
+                return {"status": "success", "recommendations_built": response.total}
             except Exception as exc:
                 logger.error("Recommendation refresh failed for user=%s: %s", user.github_username, exc)
                 return {"status": "error", "message": str(exc)}

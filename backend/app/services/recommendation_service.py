@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
+from app.schemas.recommendation import RecommendationListResponse
 from app.services.activity_service import parse_timestamp
 from app.services.cache_service import CacheService, cache_service
 from app.services.github_service import GitHubService, github_service
@@ -658,20 +659,41 @@ class RecommendationService:
             logger.warning("Recommendations: %s failed: %s", what, exc)
             return None
 
-    async def generate_recommendations(
+    async def refresh_for_user(
         self,
+        user_id: str,
         token: str,
         username: str,
         top_languages: dict[str, int],
-        user_repos: list[dict[str, Any]] | None = None,
-        starred_repos: list[dict[str, Any]] | None = None,
-        max_results: int = 10,
+        user_repos: list[dict[str, Any]] | None,
+        max_results: int,
         now: datetime | None = None,
-    ) -> list[dict[str, Any]]:
-        recommendations, _ = await self.recommend(
-            token, username, top_languages, user_repos, starred_repos, max_results, now
+    ) -> RecommendationListResponse:
+        """
+        Build a user's recommendation list and cache it for a day under the key
+        GET /recommendations reads, so the API and the nightly job share it.
+        """
+        now = now or datetime.now(timezone.utc)
+        # Stars only add candidates, so losing them shouldn't fail the whole run.
+        starred = await self._safe("starred repos", self.github.fetch_starred_repos(token))
+        recommendations, profile = await self.recommend(
+            token, username, top_languages, user_repos, starred or [], max_results, now
         )
-        return recommendations
+        response = RecommendationListResponse(
+            user_id=user_id,
+            github_username=username,
+            total=len(recommendations),
+            generated_at=now,
+            expires_at=now + timedelta(seconds=CacheService.TTL_DAY),
+            contributor_level=profile.level.name,
+            recommendations=recommendations,
+        )
+        await self.cache.set(
+            CacheService.key_recommendations(user_id),
+            response.model_dump(mode="json"),
+            ttl=CacheService.TTL_DAY,
+        )
+        return response
 
     async def recommend(
         self,
