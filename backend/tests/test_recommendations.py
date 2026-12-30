@@ -264,6 +264,12 @@ class FakeGitHub:
     async def fetch_repo_issues(self, token, repo_full_name, labels="", per_page=30, sort="created", **kwargs):
         return self.issues.get(repo_full_name.lower(), [])
 
+    async def fetch_starred_repos(self, token):
+        return []
+
+    async def fetch_user_repos(self, token, username, force_refresh=False):
+        return [self.repos["octo/mine"]]
+
 
 def test_recommendations_keep_real_open_source_and_varied_issues():
     github = FakeGitHub()

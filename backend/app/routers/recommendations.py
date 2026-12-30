@@ -2,15 +2,13 @@
 Recommendations router — GET /recommendations.
 """
 
-from datetime import datetime, timedelta, timezone
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 
 from app.core.config import get_settings
 from app.core.dependencies import CurrentUser, DbSession
 from app.core.security import decrypt_token
 from app.schemas.recommendation import DeepRepoRecommendationResponse, RecommendationListResponse
-from app.services.cache_service import CacheService, cache_service
+from app.services.cache_service import cache_service
 from app.services.github_service import github_service
 from app.services.recommendation_service import recommendation_service
 
@@ -52,35 +50,14 @@ async def get_recommendations(
         current_user.top_languages = github_service.aggregate_languages(repos)
         await db.commit()
 
-    # Stars only add candidates, so losing them shouldn't fail the whole request.
-    try:
-        starred = await github_service.fetch_starred_repos(token)
-    except Exception:
-        starred = []
-    recs, profile = await recommendation_service.recommend(
+    return await recommendation_service.refresh_for_user(
+        user_id=current_user.id,
         token=token,
         username=username,
         top_languages=current_user.top_languages,
         user_repos=repos or [],
-        starred_repos=starred,
         max_results=get_settings().max_recommendations,
     )
-
-    now = datetime.now(timezone.utc)
-    response = RecommendationListResponse(
-        user_id=current_user.id,
-        github_username=username,
-        total=len(recs),
-        generated_at=now,
-        expires_at=now + timedelta(hours=24),
-        contributor_level=profile.level.name,
-        recommendations=recs,
-    )
-
-    # Cache for 24 hours
-    await cache_service.set(cache_key, response.model_dump(mode="json"), ttl=CacheService.TTL_DAY)
-
-    return response
 
 
 @router.get("/{owner}/{repo}", response_model=DeepRepoRecommendationResponse)
