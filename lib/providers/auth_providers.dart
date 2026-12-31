@@ -79,6 +79,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Restores a saved session, if there is one.
   Future<void> checkAuthStatus() async {
+    // A server on a free plan may be asleep; start it now, not on the first real request.
+    unawaited(_backend.wakeUp());
     final token = await _storage.read(key: AppConstants.keyGithubToken);
     if (token == null || token.isEmpty) {
       // Don't clobber a sign-in that a cold-start redirect already kicked off.
@@ -143,6 +145,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     });
 
     state = const AuthState(status: AuthStatus.waitingForGitHub);
+    // Wake the server while the user approves on GitHub, so it's up for the code.
+    unawaited(_backend.wakeUp());
     try {
       final opened = await launchUrl(authorizeUrl, mode: LaunchMode.externalApplication);
       if (!opened) throw StateError('no browser');
