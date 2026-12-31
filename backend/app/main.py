@@ -34,6 +34,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         docs_url="/docs" if settings.debug else None,
         redoc_url="/redoc" if settings.debug else None,
+        openapi_url="/openapi.json" if settings.debug else None,
     )
 
     # ── CORS Middleware ─────────────────────────────────────
@@ -53,6 +54,8 @@ def create_app() -> FastAPI:
     app.include_router(leaderboard.router, prefix="/api/v1")
 
     # ── Health Check ────────────────────────────────────────
+    # Also on "/": hosts such as EthioDeploy probe the root path by default.
+    @app.get("/", include_in_schema=False)
     @app.get("/health", tags=["system"])
     async def health_check() -> dict:
         return {

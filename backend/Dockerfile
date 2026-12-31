@@ -22,9 +22,10 @@ COPY . .
 
 EXPOSE 8000
 
-# Health check
+# Health check, on whatever port the host gave us (PORT), 8000 by default
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD python -c "import httpx; httpx.get('http://localhost:8000/health')" || exit 1
+    CMD python -c "import os, httpx; httpx.get('http://localhost:%s/health' % os.environ.get('PORT', '8000')).raise_for_status()" || exit 1
 
-# Run with uvicorn
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Apply migrations, then serve on PORT. Hosts such as EthioDeploy set PORT and
+# have no separate migration step. docker-compose.yml runs its own command.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]
