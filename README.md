@@ -68,6 +68,8 @@ backend/                  FastAPI + PostgreSQL + Redis + Celery
 
 The API listens on port 8000.
 
+On a public server, set `APP_ENV=production`, `DEBUG=false`, a random `SECRET_KEY` of at least 32 characters and a real `ENCRYPTION_KEY`. In production the backend won't start without them, and the error names each missing setting. `python -c "import secrets; print(secrets.token_urlsafe(48))"` prints a usable `SECRET_KEY`.
+
 The client secret only lives on the server. The app sends the OAuth code to `POST /api/v1/auth/github/exchange` and the backend swaps it for a token.
 
 ## Running the app
