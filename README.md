@@ -68,7 +68,9 @@ backend/                  FastAPI + PostgreSQL + Redis + Celery
 
 The API listens on port 8000.
 
-On a public server, set `APP_ENV=production`, `DEBUG=false`, a random `SECRET_KEY` of at least 32 characters and a real `ENCRYPTION_KEY`. In production the backend won't start without them, and the error names each missing setting. `python -c "import secrets; print(secrets.token_urlsafe(48))"` prints a usable `SECRET_KEY`.
+On a public server, set `APP_ENV=production`, `DEBUG=false`, `DATABASE_URL`, a random `SECRET_KEY` of at least 32 characters and a real `ENCRYPTION_KEY`. In production the backend won't start without them, and the error names each missing setting without printing any values. `python -c "import secrets; print(secrets.token_urlsafe(48))"` prints a usable `SECRET_KEY`.
+
+The Docker image applies migrations and then serves on `$PORT` (8000 if unset), so a host that builds `backend/Dockerfile`, such as EthioDeploy, needs no start command. `DATABASE_URL` can be in the `postgres://` form hosts hand out; the backend rewrites it for its async driver.
 
 The client secret only lives on the server. The app sends the OAuth code to `POST /api/v1/auth/github/exchange` and the backend swaps it for a token.
 
