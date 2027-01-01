@@ -89,6 +89,13 @@ void main() {
       expect(adapter.requests, hasLength(2));
     });
 
+    test('stops early when the phone can\'t connect at all', () async {
+      final adapter = ScriptedAdapter([DioExceptionType.connectionError]);
+      final api = service(adapter, budget: const Duration(minutes: 5));
+      expect(await api.wakeUp(), isFalse);
+      expect(adapter.requests, hasLength(BackendApiService.maxConnectFailures));
+    });
+
     test('gives up when the budget runs out', () async {
       final adapter = ScriptedAdapter([503]);
       final api = service(adapter, budget: const Duration(milliseconds: 50));
