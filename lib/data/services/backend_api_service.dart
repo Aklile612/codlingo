@@ -70,15 +70,23 @@ class BackendApiService {
         _waking = null;
       });
 
+  /// Connection failures in a row after which [wakeUp] stops early. A server
+  /// that is starting answers slowly or with an error status; failing to
+  /// connect at all means the phone can't reach it, and waiting won't help.
+  static const maxConnectFailures = 2;
+
   Future<bool> _pingUntilAwake() async {
     final giveUpAt = DateTime.now().add(wakeUpBudget);
     final health = healthUri(_dio.options.baseUrl);
+    var connectFailures = 0;
     while (true) {
       try {
         await _dio.getUri<dynamic>(health);
         return true;
-      } on DioException {
-        // Asleep, starting, or briefly unreachable: try again until the budget runs out.
+      } on DioException catch (error) {
+        // Asleep or starting: try again until the budget runs out.
+        connectFailures = _neverReachedServer(error) ? connectFailures + 1 : 0;
+        if (connectFailures >= maxConnectFailures) return false;
       }
       if (!DateTime.now().add(wakeUpPause).isBefore(giveUpAt)) return false;
       await Future<void>.delayed(wakeUpPause);
